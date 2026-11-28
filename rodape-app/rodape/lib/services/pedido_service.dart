@@ -50,6 +50,33 @@ class PedidoService {
     return porExemplar;
   }
 
+  /// Totais do perfil, calculados a partir dos pedidos:
+  /// - entregues: exemplares do usuário que ele já enviou (a caminho ou
+  ///   entregue) — o mesmo critério da estante;
+  /// - recebidos: pedidos do usuário que já chegaram (entregue).
+  static Future<({int entregues, int recebidos})> contarTrocas(
+    Profile user,
+  ) async {
+    if (user.id == null) return (entregues: 0, recebidos: 0);
+
+    final enviados = await _db
+        .from("pedidos")
+        .select("id")
+        .eq("destinatario_id", user.id!)
+        .inFilter("status", [
+          PedidoStatus.aCaminho.valor,
+          PedidoStatus.entregue.valor,
+        ]);
+
+    final recebidos = await _db
+        .from("pedidos")
+        .select("id")
+        .eq("solicitante_id", user.id!)
+        .eq("status", PedidoStatus.entregue.valor);
+
+    return (entregues: enviados.length, recebidos: recebidos.length);
+  }
+
   static Future<List<Pedido>> obterHistoricoPedidos(Profile user) async {
     if (user.id == null) return [];
 

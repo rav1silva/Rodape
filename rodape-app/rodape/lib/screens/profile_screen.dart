@@ -27,19 +27,33 @@ class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
+  State<ProfileScreen> createState() => ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class ProfileScreenState extends State<ProfileScreen> {
   late Future<List<Credito>> _historicoFuture;
   List<Pedido> _historicoPedidos = [];
+
+  /// `null` enquanto carrega.
+  ({int entregues, int recebidos})? _trocas;
 
   @override
   void initState() {
     super.initState();
-
     _historicoFuture = _obterHistorico();
+    _carregarPedidos();
+  }
 
+  /// Recarrega totais e históricos; chamado pelo RootShell ao voltar para a
+  /// aba do perfil (que fica viva no IndexedStack).
+  void atualizarAoRetornar() {
+    setState(() {
+      _historicoFuture = _obterHistorico();
+    });
+    _carregarPedidos();
+  }
+
+  void _carregarPedidos() {
     _obterHistoricoPedidos().then((h) {
       if (mounted) {
         setState(() {
@@ -47,6 +61,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         });
       }
     });
+
+    final user = AuthService.loggedUser;
+    if (user != null) {
+      PedidoService.contarTrocas(user).then((t) {
+        if (mounted) setState(() => _trocas = t);
+      }).catchError((_) {});
+    }
   }
 
   Future<List<Credito>> _obterHistorico() async {
@@ -229,7 +250,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Expanded(
                             child: StatIndicator(
                               icon: Icons.inventory_2_outlined,
-                              valor: '${user.entregues}',
+                              valor: '${_trocas?.entregues ?? '–'}',
                               rotulo: 'entregues',
                             ),
                           ),
@@ -237,16 +258,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           Expanded(
                             child: StatIndicator(
                               icon: Icons.move_to_inbox_outlined,
-                              valor: '${user.recebidos}',
+                              valor: '${_trocas?.recebidos ?? '–'}',
                               rotulo: 'recebidos',
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: StatIndicator(
-                              icon: Icons.autorenew,
-                              valor: '${user.rodas}',
-                              rotulo: 'rodas',
                             ),
                           ),
                         ],

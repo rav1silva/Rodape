@@ -238,6 +238,9 @@ class _RootShellState extends State<RootShell> {
   final GlobalKey<ShelfScreenState> _shelfKey =
       GlobalKey<ShelfScreenState>();
 
+  final GlobalKey<ProfileScreenState> _profileKey =
+      GlobalKey<ProfileScreenState>();
+
   late final List<Widget> _screens = [
     HomeScreen(
       key: _homeKey,
@@ -258,7 +261,7 @@ class _RootShellState extends State<RootShell> {
     NearbyScreen(key: _nearbyKey),
     ShelfScreen(key: _shelfKey),
     const WishlistScreen(),
-    const ProfileScreen(),
+    ProfileScreen(key: _profileKey),
   ];
 
   @override
@@ -287,6 +290,10 @@ class _RootShellState extends State<RootShell> {
           // para refletir pedidos aceitos/enviados em outras telas.
           if (mudouDeAba && i == 2) {
             _shelfKey.currentState?.atualizarAoRetornar();
+          }
+
+          if (mudouDeAba && i == 4) {
+            _profileKey.currentState?.atualizarAoRetornar();
           }
         },
       ),
