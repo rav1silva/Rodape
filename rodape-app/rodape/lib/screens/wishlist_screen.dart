@@ -1,5 +1,8 @@
+import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'package:rodape/models/desejo.dart';
 import 'package:rodape/models/livro.dart';
 import 'package:rodape/models/exemplar.dart';
@@ -28,38 +31,102 @@ class WishlistScreen extends StatefulWidget {
 class _WishlistScreenState extends State<WishlistScreen> {
   List<Desejo>? _itens;
 
+  RealtimeChannel? _canalExemplares;
+  Timer? _debounceRealtime;
+
+  bool _carregando = false;
+  bool _carregarNovamente = false;
+
   @override
   void initState() {
     super.initState();
+
     DesejoService.versao.addListener(_carregar);
+
+    _assinarExemplares();
     _carregar();
+
     DesejoService.sync();
+  }
+
+  void _assinarExemplares() {
+    final user = AuthService.loggedUser;
+
+    if (user?.id == null) return;
+
+    final client = Supabase.instance.client;
+
+    _canalExemplares = client
+        .channel('wishlist-exemplares-${user!.id}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'exemplares',
+          callback: (_) {
+            _debounceRealtime?.cancel();
+
+            _debounceRealtime = Timer(const Duration(milliseconds: 700), () {
+              if (mounted) {
+                _carregar();
+              }
+            });
+          },
+        )
+        .subscribe();
   }
 
   @override
   void dispose() {
     DesejoService.versao.removeListener(_carregar);
+
+    _debounceRealtime?.cancel();
+
+    if (_canalExemplares != null) {
+      Supabase.instance.client.removeChannel(_canalExemplares!);
+    }
+
     super.dispose();
   }
 
   Future<void> _carregar() async {
-    final user = AuthService.loggedUser;
-
-    final desejos = user == null
-        ? <Desejo>[]
-        : await DesejoService.obterDesejos(user);
-
-    for (final d in desejos) {
-      d.livro = await LivroService.obterById(d.livroId);
-
-      if (d.livro != null) {
-        d.livro!.exemplares =
-            await ExemplarService.obterExemplaresLivro(d.livro!);
-      }
+    if (_carregando) {
+      _carregarNovamente = true;
+      return;
     }
 
-    if (mounted) {
-      setState(() => _itens = desejos);
+    _carregando = true;
+
+    try {
+      do {
+        _carregarNovamente = false;
+
+        final user = AuthService.loggedUser;
+
+        final desejos = user == null
+            ? <Desejo>[]
+            : await DesejoService.obterDesejos(user);
+
+        for (final d in desejos) {
+          d.livro = await LivroService.obterById(d.livroId);
+
+          if (d.livro != null) {
+            final exemplares = await ExemplarService.obterExemplaresLivro(
+              d.livro!,
+            );
+
+            // Não considera exemplares pertencentes ao próprio usuário.
+            d.livro!.exemplares = exemplares
+                .where((e) => e.donoId != user?.id)
+                .toList();
+          }
+        }
+
+        if (mounted) {
+          setState(() => _itens = desejos);
+        }
+      } while (_carregarNovamente && mounted);
+    } finally {
+      _carregando = false;
     }
   }
 
@@ -70,35 +137,30 @@ class _WishlistScreenState extends State<WishlistScreen> {
       return;
     }
 
+    // Verifica novamente o proprietário e o status do exemplar.
     final disponiveis = (livro.exemplares ?? [])
         .where(
-          (e) => e.status == ExemplarStatus.disponivel,
+          (e) => e.status == ExemplarStatus.disponivel && e.donoId != user.id,
         )
         .toList();
 
     if (disponiveis.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Nenhum exemplar disponível no momento.'),
-        ),
+        const SnackBar(content: Text('Nenhum exemplar disponível no momento.')),
       );
       return;
     }
 
-    // Seleciona o primeiro exemplar disponível.
     final Exemplar exemplar = disponiveis.first;
 
     if (user.saldoCredito < exemplar.creditos) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Saldo de créditos insuficiente.'),
-        ),
+        const SnackBar(content: Text('Saldo de créditos insuficiente.')),
       );
       return;
     }
 
-    final frete =
-        (exemplar.frete ?? 0).toStringAsFixed(2).replaceAll('.', ',');
+    final frete = (exemplar.frete ?? 0).toStringAsFixed(2).replaceAll('.', ',');
 
     final confirmar = await showDialog<bool>(
       context: context,
@@ -108,10 +170,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
         elevation: 8,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(
-            color: AppColors.paper300,
-            width: 1,
-          ),
+          side: const BorderSide(color: AppColors.paper300, width: 1),
         ),
         title: const Text(
           'Confirmar resgate?',
@@ -139,10 +198,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                const Icon(
-                  Icons.toll_rounded,
-                  color: AppColors.spineMustard,
-                ),
+                const Icon(Icons.toll_rounded, color: AppColors.spineMustard),
                 const SizedBox(width: 10),
                 const Expanded(child: Text('Créditos')),
                 Text(
@@ -176,10 +232,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
             const Text(
               'Ao confirmar, os créditos serão reservados para este pedido.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.paperGray600,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: AppColors.paperGray600, fontSize: 12),
             ),
           ],
         ),
@@ -214,8 +267,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
     try {
       await PedidoService.criar(exemplar, user);
 
-      final atualizado =
-          await ProfileService.obterUsuarioPorId(user.id!);
+      final atualizado = await ProfileService.obterUsuarioPorId(user.id!);
 
       if (atualizado != null) {
         AuthService.loggedUser = atualizado;
@@ -224,9 +276,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pedido realizado com sucesso!'),
-        ),
+        const SnackBar(content: Text('Pedido realizado com sucesso!')),
       );
 
       await _carregar();
@@ -234,9 +284,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Não foi possível realizar o resgate: $e'),
-        ),
+        SnackBar(content: Text('Não foi possível realizar o resgate: $e')),
       );
     }
   }
@@ -296,8 +344,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
                 children: [
                   RodapeHeader(
                     title: 'Lista de desejos',
-                    eyebrow:
-                        '${itens.length} títulos · arraste para reordenar',
+                    eyebrow: '${itens.length} títulos · arraste para reordenar',
                   ),
                   Container(
                     width: double.infinity,
@@ -307,8 +354,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
                       vertical: 10,
                     ),
                     child: Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           'SALDO',
@@ -344,8 +390,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
 
                         return Padding(
                           key: ValueKey(d.id),
-                          padding:
-                              const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.only(bottom: 12),
                           child: Row(
                             children: [
                               Expanded(
@@ -380,9 +425,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
                     decoration: const BoxDecoration(
                       color: AppColors.surfaceCard,
                       border: Border(
-                        top: BorderSide(
-                          color: AppColors.borderHairline,
-                        ),
+                        top: BorderSide(color: AppColors.borderHairline),
                       ),
                     ),
                     child: RodapeButton(
@@ -409,8 +452,7 @@ class _BuscaLivroSheet extends StatefulWidget {
 class _BuscaLivroSheetState extends State<_BuscaLivroSheet> {
   final _controller = TextEditingController();
 
-  late Future<List<Livro>> _resultados =
-      LivroService.obterLivros();
+  late Future<List<Livro>> _resultados = LivroService.obterLivros();
 
   @override
   void dispose() {
@@ -418,74 +460,67 @@ class _BuscaLivroSheetState extends State<_BuscaLivroSheet> {
     super.dispose();
   }
 
- @override
-Widget build(BuildContext context) {
-  final teclado = MediaQuery.viewInsetsOf(context).bottom;
-  final alturaDisponivel =
-      MediaQuery.sizeOf(context).height - teclado;
+  @override
+  Widget build(BuildContext context) {
+    final teclado = MediaQuery.viewInsetsOf(context).bottom;
+    final alturaDisponivel = MediaQuery.sizeOf(context).height - teclado;
 
-  final alturaSheet =
-      (alturaDisponivel - 32).clamp(0.0, 420.0).toDouble();
+    final alturaSheet = (alturaDisponivel - 32).clamp(0.0, 420.0).toDouble();
 
-  return Padding(
-    padding: EdgeInsets.fromLTRB(
-      16,
-      16,
-      16,
-      16 + teclado,
-    ),
-    child: SizedBox(
-      height: alturaSheet,
-      child: Column(
-        children: [
-          RodapeTextField(
-            label: 'Adicionar título',
-            controller: _controller,
-            onChanged: (v) => setState(() {
-              _resultados = LivroService.obterLivros(filtro: v);
-            }),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: FutureBuilder<List<Livro>>(
-              future: _resultados,
-              builder: (context, snapshot) {
-                final livros = snapshot.data ?? [];
-
-                return ListView(
-                  children: [
-                    for (final l in livros)
-                      ListTile(
-                        dense: true,
-                        title: Text(
-                          l.titulo,
-                          style: AppTextStyles.sans(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        subtitle: Text(
-                          l.autor,
-                          style: AppTextStyles.sans(
-                            fontSize: 12,
-                            color: AppColors.textMuted,
-                          ),
-                        ),
-                        trailing: const Icon(
-                          Icons.add_circle_outline,
-                          color: AppColors.spineTeal,
-                        ),
-                        onTap: () => Navigator.of(context).pop(l),
-                      ),
-                  ],
-                );
-              },
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + teclado),
+      child: SizedBox(
+        height: alturaSheet,
+        child: Column(
+          children: [
+            RodapeTextField(
+              label: 'Adicionar título',
+              controller: _controller,
+              onChanged: (v) => setState(() {
+                _resultados = LivroService.obterLivros(filtro: v);
+              }),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Expanded(
+              child: FutureBuilder<List<Livro>>(
+                future: _resultados,
+                builder: (context, snapshot) {
+                  final livros = snapshot.data ?? [];
+
+                  return ListView(
+                    children: [
+                      for (final l in livros)
+                        ListTile(
+                          dense: true,
+                          title: Text(
+                            l.titulo,
+                            style: AppTextStyles.sans(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            l.autor,
+                            style: AppTextStyles.sans(
+                              fontSize: 12,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                          trailing: const Icon(
+                            Icons.add_circle_outline,
+                            color: AppColors.spineTeal,
+                          ),
+                          onTap: () => Navigator.of(context).pop(l),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 }
 
 class _WishlistTile extends StatelessWidget {
@@ -501,10 +536,7 @@ class _WishlistTile extends StatelessWidget {
 
   int get _exemplaresDisponiveis =>
       book?.exemplares
-          ?.where(
-            (exemplar) =>
-                exemplar.status == ExemplarStatus.disponivel,
-          )
+          ?.where((exemplar) => exemplar.status == ExemplarStatus.disponivel)
           .length ??
       0;
 
@@ -528,39 +560,36 @@ class _WishlistTile extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             index.toString().padLeft(2, '0'),
-            style: AppTextStyles.mono(
-              fontSize: 11,
-              color: AppColors.textFaint,
-            ),
+            style: AppTextStyles.mono(fontSize: 11, color: AppColors.textFaint),
           ),
         ],
       ),
     );
 
-final tile = LayoutBuilder(
-  builder: (context, constraints) {
-    final larguraPequena = constraints.maxWidth < 300;
+    final tile = LayoutBuilder(
+      builder: (context, constraints) {
+        final larguraPequena = constraints.maxWidth < 300;
 
-    return BookRow(
-      book: book!,
-      coverWidth: _semExemplar ? 44 : (larguraPequena ? 52 : 72),
-      leading: leading,
-      metaLine: _semExemplar
-          ? 'NENHUM EXEMPLAR — AVISAMOS QUANDO APARECER'
-          : '$_exemplaresDisponiveis EXEMPLARES DISPONÍVEIS · ${book!.distancia} · 1 CRÉDITO + ${book!.frete}',
-      footer: _semExemplar
-          ? null
-          : RodapeButton(
-              label: 'Resgatar com crédito',
-              size: RodapeButtonSize.sm,
-              variant: index == 1
-                  ? RodapeButtonVariant.accent
-                  : RodapeButtonVariant.quiet,
-              onPressed: onResgatar,
-            ),
+        return BookRow(
+          book: book!,
+          coverWidth: _semExemplar ? 44 : (larguraPequena ? 52 : 72),
+          leading: leading,
+          metaLine: _semExemplar
+              ? 'NENHUM EXEMPLAR — AVISAMOS QUANDO APARECER'
+              : '$_exemplaresDisponiveis EXEMPLARES DISPONÍVEIS · ${book!.distancia} · 1 CRÉDITO + ${book!.frete}',
+          footer: _semExemplar
+              ? null
+              : RodapeButton(
+                  label: 'Resgatar com crédito',
+                  size: RodapeButtonSize.sm,
+                  variant: index == 1
+                      ? RodapeButtonVariant.accent
+                      : RodapeButtonVariant.quiet,
+                  onPressed: onResgatar,
+                ),
+        );
+      },
     );
-  },
-);
 
     if (!_semExemplar) {
       return index == 1
@@ -568,9 +597,7 @@ final tile = LayoutBuilder(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.surfaceCard,
-                border: Border.all(
-                  color: AppColors.wood800,
-                ),
+                border: Border.all(color: AppColors.wood800),
                 borderRadius: BorderRadius.circular(5),
                 boxShadow: const [
                   BoxShadow(
@@ -584,9 +611,6 @@ final tile = LayoutBuilder(
           : tile;
     }
 
-    return Opacity(
-      opacity: 0.55,
-      child: tile,
-    );
+    return Opacity(opacity: 0.55, child: tile);
   }
 }

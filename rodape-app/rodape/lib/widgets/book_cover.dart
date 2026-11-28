@@ -20,7 +20,7 @@ class BookCover extends StatelessWidget {
     required this.book,
     this.width = 84,
     this.height,
-    this.showStamp = true,
+    this.showStamp = false,
     this.stampCompact = true,
   });
 
