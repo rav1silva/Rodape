@@ -16,7 +16,6 @@ import 'meus_pedidos_screen.dart';
 import 'settings_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
-import '../widgets/carimbo_stamp.dart';
 import '../widgets/dashed_divider.dart';
 import '../widgets/field_row.dart';
 import '../widgets/rodape_button.dart';
@@ -368,13 +367,6 @@ class ProfileScreenState extends State<ProfileScreen> {
                                       errorBuilder: (_, _, _) =>
                                           const SizedBox.shrink(),
                                     ),
-                            ),
-
-                            const SizedBox(width: 12),
-
-                            CarimboStamp(
-                              maos: h.exemplar?.maos ?? 0,
-                              compact: true,
                             ),
 
                             const SizedBox(width: 12),

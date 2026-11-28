@@ -2,6 +2,7 @@ import 'package:rodape/models/exemplar.dart';
 import 'package:rodape/models/livro.dart';
 import 'package:rodape/models/pedido.dart';
 import 'package:rodape/models/profile.dart';
+import 'package:rodape/services/estante_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PedidoService {
@@ -18,36 +19,6 @@ class PedidoService {
 
     final first = result.firstOrNull;
     return first != null ? Pedido.fromMap(first) : null;
-  }
-
-  /// Para cada um dos [exemplarIds] que tem pedido em andamento (pendente,
-  /// aceito ou a caminho), devolve o status mais avançado desse pedido.
-  /// Pedidos cancelados ou já entregues não entram.
-  static Future<Map<String, PedidoStatus>> statusPedidosAtivos(
-    List<String> exemplarIds,
-  ) async {
-    if (exemplarIds.isEmpty) return {};
-
-    final result = await _db
-        .from("pedidos")
-        .select("exemplar_id, status")
-        .inFilter("exemplar_id", exemplarIds)
-        .inFilter("status", [
-          PedidoStatus.pendente.valor,
-          PedidoStatus.aceito.valor,
-          PedidoStatus.aCaminho.valor,
-        ]);
-
-    final porExemplar = <String, PedidoStatus>{};
-    for (final m in result) {
-      final id = m["exemplar_id"] as String;
-      final status = PedidoStatusX.fromString(m["status"] as String);
-      final atual = porExemplar[id];
-      if (atual == null || status.index > atual.index) {
-        porExemplar[id] = status;
-      }
-    }
-    return porExemplar;
   }
 
   /// Totais do perfil, calculados a partir dos pedidos:
@@ -120,6 +91,7 @@ class PedidoService {
       "p_exemplar": exemplar.id,
       "p_solicitante": user.id,
     });
+    EstanteStore.i.marcarDesatualizada();
     return id as String;
   }
 
@@ -129,6 +101,7 @@ class PedidoService {
       "p_pedido": pedido.id,
       "p_usuario": user.id,
     });
+    EstanteStore.i.marcarDesatualizada();
   }
 
   /// Avança o status: aceito, a_caminho ou entregue (função avancar_pedido).
@@ -138,6 +111,7 @@ class PedidoService {
       "p_usuario": user.id,
       "p_novo": novo.valor,
     });
+    EstanteStore.i.marcarDesatualizada();
   }
 
 

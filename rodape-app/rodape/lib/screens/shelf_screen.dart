@@ -6,10 +6,9 @@ import 'package:rodape/models/exemplar_status.dart';
 import 'package:rodape/models/livro.dart';
 import 'package:rodape/models/exemplar.dart';
 import 'package:rodape/models/pedido.dart';
-import 'package:rodape/services/exemplar_service.dart';
-import 'package:rodape/services/livro_service.dart';
-import 'package:rodape/services/pedido_service.dart';
 import 'package:rodape/services/auth_service.dart';
+import 'package:rodape/services/estante_service.dart';
+import 'package:rodape/services/net_service.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -34,13 +33,6 @@ Color _corDoStatus(ExemplarStatus status) => switch (status) {
 
 const _corTodos = AppColors.spineWine;
 
-IconData _iconeDoStatus(ExemplarStatus status) => switch (status) {
-      ExemplarStatus.disponivel => Icons.check_circle_outline,
-      ExemplarStatus.reservado => Icons.schedule,
-      ExemplarStatus.caminho => Icons.local_shipping_outlined,
-      ExemplarStatus.entregue => Icons.done_all,
-    };
-
 Color _textoSobre(Color fundo) =>
     ThemeData.estimateBrightnessForColor(fundo) == Brightness.dark
         ? AppColors.paper050
@@ -60,13 +52,24 @@ class ShelfScreen extends StatefulWidget {
 }
 
 class ShelfScreenState extends State<ShelfScreen> {
-  late Future<List<Livro>> _fetchFuture;
+  /// Fonte única da estante: cache, atualização e realtime ficam lá.
+  final EstanteStore _store = EstanteStore.i;
+
+  /// O que está na tela (cache ou versão nova). `null` só antes do 1º dado.
+  Estante? get _estante => _store.estante;
+
+  /// Há uma busca no Supabase em andamento.
+  bool get _atualizando => _store.atualizando;
+
+  /// Erro da última busca (só é exibido se não houver cache).
+  Object? get _erro => _store.erro;
 
   /// Status do pedido em andamento de cada exemplar da estante (por id).
-  Map<String, PedidoStatus> _pedidoPorExemplar = {};
+  Map<String, PedidoStatus> get _pedidoPorExemplar =>
+      _estante?.pedidoPorExemplar ?? const {};
 
   /// Pedidos que o usuário fez e que já foram enviados até ele.
-  List<Pedido> _chegando = [];
+  List<Pedido> get _chegando => _estante?.chegando ?? const [];
 
   /// `null` = "Todos".
   ExemplarStatus? _filtro;
@@ -104,64 +107,86 @@ class ShelfScreenState extends State<ShelfScreen> {
       ),
     );
 
-    if (resultado == true && mounted) {
-      setState(() {
-        _fetchFuture = _obterLivrosDisponiveis();
-      });
-    }
+    if (resultado == true && mounted) _recarregar();
   }
 
-  Future<List<Livro>> _obterLivrosDisponiveis() async {
-    final usuario = AuthService.loggedUser;
+  String? get _userId => AuthService.loggedUser?.id;
 
-    if (usuario == null || usuario.id == null) {
-      return [];
-    }
-
-    final livros = await LivroService.obterLivros();
-
-    for (final livro in livros) {
-      final exemplares = await ExemplarService.obterExemplaresLivro(
-        livro,
-        donoId: usuario.id!,
-      );
-
-      livro.exemplares = exemplares;
-    }
-
-    final daEstante =
-        livros.where((livro) => livro.exemplaresCount > 0).toList();
-
-    final ids = [
-      for (final livro in daEstante)
-        for (final exemplar in livro.exemplares ?? <Exemplar>[]) exemplar.id,
-    ];
-    _pedidoPorExemplar = await PedidoService.statusPedidosAtivos(ids);
-
-    final meusPedidos = await PedidoService.meusPedidos(usuario);
-    _chegando = meusPedidos
-        .where(
-          (p) => p.status == PedidoStatus.aCaminho && p.livro != null,
-        )
-        .toList();
-
-    return daEstante;
-  }
+  /// Último erro já avisado por SnackBar (para não repetir o aviso).
+  Object? _erroAvisado;
 
   @override
   void initState() {
     super.initState();
-    _fetchFuture = _obterLivrosDisponiveis();
+    // Primeiro abre (pode notificar de forma síncrona), depois escuta: o
+    // build já lê o estado direto do store.
+    _abrir();
+    _store.addListener(_aoMudarStore);
   }
 
-  void _recarregar() {
-    setState(() {
-      _fetchFuture = _obterLivrosDisponiveis();
+  @override
+  void dispose() {
+    _store.removeListener(_aoMudarStore);
+    super.dispose();
+  }
+
+  /// Hot reload não chama initState de novo: reabre também nesse caso.
+  @override
+  void reassemble() {
+    super.reassemble();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _abrir();
     });
   }
 
-  /// Chamado pelo RootShell ao voltar para a aba da estante.
-  void atualizarAoRetornar() => _recarregar();
+  /// Cache na hora + conferência com o servidor em segundo plano.
+  void _abrir() {
+    final uid = _userId;
+    if (uid == null) {
+      debugPrint('[Estante] sem usuário logado');
+      return;
+    }
+    _store.abrir(uid);
+  }
+
+  void _aoMudarStore() {
+    if (!mounted) return;
+    setState(() {});
+
+    // Falhou mas há cache na tela: avisa uma vez, sem tirar a estante.
+    final erro = _store.erro;
+    if (erro != null &&
+        !identical(erro, _erroAvisado) &&
+        _store.estante != null &&
+        !_store.atualizando &&
+        Net.i.online) {
+      _erroAvisado = erro;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível atualizar a estante. Mostrando a última versão.',
+          ),
+        ),
+      );
+    }
+  }
+
+  /// Puxar a lista / "Tentar de novo": sempre vai ao servidor. O Future
+  /// sempre termina (há limite de tempo no store).
+  Future<void> _forcarAtualizacao() => _store.atualizar(forcar: true);
+
+  /// Ao voltar de uma ação (responder, enviar, editar, escanear).
+  void _recarregar() => _store.atualizar(forcar: true);
+
+  /// Chamado pelo RootShell ao voltar para a aba: só vai ao servidor se o
+  /// dado estiver velho ou marcado como desatualizado.
+  void atualizarAoRetornar() {
+    if (_store.estante == null) {
+      _abrir();
+    } else {
+      _store.atualizar();
+    }
+  }
 
   Widget _botaoEscanear() {
     return Container(
@@ -260,6 +285,34 @@ class ShelfScreenState extends State<ShelfScreen> {
         null => 'Sua estante está vazia.',
       };
 
+  /// Ação do rodapé do card, no mesmo lugar do "Resgatar com crédito" de
+  /// Perto e Desejos. Só aparece quando há algo a fazer. Rótulos curtos para
+  /// caber em meia largura.
+  Widget? _acao(_ShelfItem item) {
+    if (item.chegando != null) {
+      return RodapeButton(
+        label: 'Acompanhar',
+        size: RodapeButtonSize.sm,
+        variant: RodapeButtonVariant.quiet,
+        onPressed: _abrirMeusPedidos,
+      );
+    }
+
+    if (item.pedidoDono == PedidoStatus.pendente ||
+        item.pedidoDono == PedidoStatus.aceito) {
+      return RodapeButton(
+        label: item.pedidoDono == PedidoStatus.pendente
+            ? 'Responder'
+            : 'Enviar',
+        size: RodapeButtonSize.sm,
+        variant: RodapeButtonVariant.accent,
+        onPressed: _abrirPedidosRecebidos,
+      );
+    }
+
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -269,31 +322,75 @@ class ShelfScreenState extends State<ShelfScreen> {
         child: Column(
           children: [
             Expanded(
-              child: FutureBuilder<List<Livro>>(
-                future: _fetchFuture,
-                builder: (ctx, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(
-                      child: CircularProgressIndicator(),
-                    );
-                  }
+              child: Builder(
+                builder: (ctx) {
+                  final estante = _estante;
 
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text(
-                        'Não foi possível carregar sua estante.',
-                        style: AppTextStyles.sans(
-                          fontSize: 14,
-                          color: AppColors.ink700,
+                  if (estante == null) {
+                    if (_userId == null) {
+                      return Center(
+                        child: Text(
+                          'Entre na sua conta para ver sua estante.',
+                          style: AppTextStyles.sans(
+                            fontSize: 14,
+                            color: AppColors.ink700,
+                          ),
                         ),
+                      );
+                    }
+
+                    // Sem dado e nada em andamento (ex.: o usuário ainda não
+                    // estava carregado no initState): abre em vez de girar
+                    // para sempre.
+                    if (!_atualizando && _erro == null) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted && !_atualizando && _estante == null) {
+                          _abrir();
+                        }
+                      });
+                    }
+
+                    // Sem cache nenhum: aí sim espera a rede.
+                    if (_atualizando || _erro == null) {
+                      return const Center(
+                        child: CircularProgressIndicator(),
+                      );
+                    }
+
+                    return Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Não foi possível carregar sua estante.',
+                            style: AppTextStyles.sans(
+                              fontSize: 14,
+                              color: AppColors.ink700,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          RodapeButton(
+                            label: 'Tentar de novo',
+                            size: RodapeButtonSize.sm,
+                            variant: RodapeButtonVariant.quiet,
+                            block: false,
+                            onPressed: _forcarAtualizacao,
+                          ),
+                        ],
                       ),
                     );
                   }
 
-                  final data = snapshot.data ?? [];
+                  final data = estante.livros;
 
                   if (data.isEmpty && _chegando.isEmpty) {
-                    return const _EmptyShelf();
+                    return RefreshIndicator(
+                      onRefresh: _forcarAtualizacao,
+                      child: const SingleChildScrollView(
+                        physics: AlwaysScrollableScrollPhysics(),
+                        child: _EmptyShelf(),
+                      ),
+                    );
                   }
 
                   final itens = _montarItens(data);
@@ -321,6 +418,23 @@ class ShelfScreenState extends State<ShelfScreen> {
                         title: 'Minha estante',
                         eyebrow: '$exemplares exemplares · $pedidos pedidos',
                       ),
+                      // Conferindo com o servidor enquanto o cache já está
+                      // na tela: só um fio, sem bloquear nada.
+                      SizedBox(
+                        height: 2,
+                        child: _atualizando
+                            ? const LinearProgressIndicator(
+                                minHeight: 2,
+                                color: AppColors.spineOrange,
+                                backgroundColor: Colors.transparent,
+                              )
+                            : null,
+                      ),
+                      if (pedidos > 0)
+                        _FaixaPedidos(
+                          pedidos: pedidos,
+                          onTap: _abrirPedidosRecebidos,
+                        ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                         child: SizedBox(
@@ -355,38 +469,56 @@ class ShelfScreenState extends State<ShelfScreen> {
                           ),
                         ),
                       ),
-                      if (pedidos > 0)
-                        _AvisoPedidos(
-                          pedidos: pedidos,
-                          onTap: _abrirPedidosRecebidos,
-                        ),
+                      const Divider(
+                        height: 1,
+                        color: AppColors.borderHairline,
+                      ),
                       Expanded(
-                        child: itensFiltrados.isEmpty
-                            ? Center(
-                                child: Text(
-                                  _mensagemVazia(),
-                                  style: AppTextStyles.sans(
-                                    fontSize: 14,
-                                    color: AppColors.ink700,
+                        child: RefreshIndicator(
+                          onRefresh: _forcarAtualizacao,
+                          child: itensFiltrados.isEmpty
+                            ? ListView(
+                                physics:
+                                    const AlwaysScrollableScrollPhysics(),
+                                children: [
+                                  const SizedBox(height: 80),
+                                  Center(
+                                    child: Text(
+                                      _mensagemVazia(),
+                                      style: AppTextStyles.sans(
+                                        fontSize: 14,
+                                        color: AppColors.ink700,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                ],
                               )
                             : GridView.builder(
+                                physics:
+                                    const AlwaysScrollableScrollPhysics(),
                                 padding:
-                                    const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                                    const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                                // 2 por linha no celular (mais em telas
+                                // largas). Altura fixa: a capa é quem
+                                // encolhe se o texto precisar de espaço.
                                 gridDelegate:
-                                    const SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 190,
-                                  mainAxisSpacing: 12,
-                                  crossAxisSpacing: 10,
-                                  childAspectRatio: 171 / 290,
+                                    SliverGridDelegateWithMaxCrossAxisExtent(
+                                  maxCrossAxisExtent: 220,
+                                  mainAxisSpacing: 14,
+                                  crossAxisSpacing: 12,
+                                  mainAxisExtent: itensFiltrados.any(
+                                    (item) => _acao(item) != null,
+                                  )
+                                      ? 330
+                                      : 288,
                                 ),
                                 itemCount: itensFiltrados.length,
                                 itemBuilder: (context, index) {
                                   final item = itensFiltrados[index];
 
-                                  return _ShelfTile(
+                                  return _ShelfCard(
                                     item: item,
+                                    acao: _acao(item),
                                     onTap: () {
                                       if (item.chegando != null) {
                                         _abrirMeusPedidos();
@@ -400,6 +532,7 @@ class ShelfScreenState extends State<ShelfScreen> {
                                   );
                                 },
                               ),
+                        ),
                       ),
                     ],
                   );
@@ -407,7 +540,7 @@ class ShelfScreenState extends State<ShelfScreen> {
               ),
             ),
 
-            // O botão fica fora do FutureBuilder e aparece sempre.
+            // O botão fica fora da área de conteúdo e aparece sempre.
             _botaoEscanear(),
           ],
         ),
@@ -416,7 +549,7 @@ class ShelfScreenState extends State<ShelfScreen> {
   }
 }
 
-/// Um card da estante: um exemplar do usuário ou um livro vindo até ele.
+/// Um item da estante: um exemplar do usuário ou um livro vindo até ele.
 class _ShelfItem {
   const _ShelfItem({
     required this.book,
@@ -438,7 +571,7 @@ class _ShelfItem {
   /// Preenchido quando o livro está vindo de outra pessoa até o usuário.
   final Pedido? chegando;
 
-  /// Linha de contexto abaixo da conservação, conforme o momento do livro.
+  /// Complemento do selo de status, conforme o momento do livro.
   String? get detalhe {
     if (chegando != null) {
       final previsao = chegando!.previsaoEntrega;
@@ -453,146 +586,76 @@ class _ShelfItem {
       _ => status == ExemplarStatus.entregue ? 'Saiu da sua estante' : null,
     };
   }
+
+  /// Linha mono petróleo, como a de crédito/frete em Perto e Desejos: o
+  /// complemento do status quando há um, senão quanto o exemplar vale.
+  String? get metaLine {
+    final d = detalhe;
+    if (d != null) return d.toUpperCase();
+    final creditos = exemplar?.creditos;
+    if (creditos == null) return null;
+    return 'VALE $creditos ${creditos == 1 ? 'CRÉDITO' : 'CRÉDITOS'}';
+  }
 }
 
-class _AvisoPedidos extends StatelessWidget {
-  const _AvisoPedidos({required this.pedidos, required this.onTap});
+/// Faixa de largura total sob o cabeçalho, no mesmo formato da faixa de
+/// saldo da Lista de desejos — aqui em mostarda, a cor de "Reservado".
+class _FaixaPedidos extends StatelessWidget {
+  const _FaixaPedidos({required this.pedidos, required this.onTap});
 
   final int pedidos;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      child: Material(
-        color: AppColors.spineMustard,
-        borderRadius: BorderRadius.circular(5),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(5),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.group_outlined,
-                  size: 17,
-                  color: AppColors.wood800,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    pedidos == 1
-                        ? '1 exemplar seu foi pedido. Entregar gera crédito.'
-                        : '$pedidos exemplares seus foram pedidos. Entregar gera crédito.',
-                    style: AppTextStyles.sans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.wood800,
-                    ),
-                  ),
-                ),
-                const Icon(
-                  Icons.arrow_forward,
-                  size: 17,
-                  color: AppColors.wood800,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ShelfTile extends StatelessWidget {
-  const _ShelfTile({required this.item, required this.onTap});
-
-  final _ShelfItem item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cor = _corDoStatus(item.status);
-    final entregue = item.status == ExemplarStatus.entregue;
-    final detalhe = item.detalhe;
-
     return Material(
-      color: AppColors.surfaceCard,
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
+      color: AppColors.spineMustard,
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.borderHairline),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: Row(
             children: [
-              // Capa + faixa de status colada na base, como uma etiqueta.
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        // Margem para o carimbo, que vaza no canto da capa.
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                        child: Opacity(
-                          // O que já saiu da estante fica esmaecido.
-                          opacity: entregue ? 0.55 : 1,
-                          child: LayoutBuilder(
-                            builder: (context, constraints) => BookCover(
-                              book: item.book,
-                              width: constraints.maxWidth,
-                              height: constraints.maxHeight,
-                              // Livro vindo até o usuário ainda não tem a
-                              // contagem de mãos carregada.
-                              showStamp: item.chegando == null,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    _FaixaStatus(status: item.status, cor: cor),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.book.titulo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.sans(
-                        fontSize: 14,
+                      pedidos == 1
+                          ? '1 EXEMPLAR SEU FOI PEDIDO'
+                          : '$pedidos EXEMPLARES SEUS FORAM PEDIDOS',
+                      style: AppTextStyles.mono(
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
+                        color: AppColors.ink900,
+                        letterSpacing: 0.5,
                       ),
                     ),
-                    const SizedBox(height: 7),
-                    _Conservacao(
-                      estado: item.exemplar?.estadoDeConservacao,
-                    ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 2),
                     Text(
-                      detalhe ?? ' ',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      'Entregar gera crédito.',
                       style: AppTextStyles.sans(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textMuted,
+                        fontSize: 12,
+                        color: AppColors.ink700,
                       ),
                     ),
                   ],
                 ),
+              ),
+              Text(
+                'RESPONDER',
+                style: AppTextStyles.mono(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink900,
+                  letterSpacing: 1.2,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.arrow_forward,
+                size: 15,
+                color: AppColors.ink900,
               ),
             ],
           ),
@@ -602,38 +665,166 @@ class _ShelfTile extends StatelessWidget {
   }
 }
 
-/// Faixa colorida na base da capa com ícone + estado.
-class _FaixaStatus extends StatelessWidget {
-  const _FaixaStatus({required this.status, required this.cor});
+/// Card da estante, versão vertical para a grade de 2 colunas, com a mesma
+/// anatomia do [BookRow] de Perto e Desejos: capa com carimbo, título em
+/// display, autor em cinza, linha mono petróleo e ação no rodapé, dentro de
+/// um cartão "carimbado" (borda escura + sombra deslocada). O que já saiu da
+/// estante perde o carimbo do cartão e fica esmaecido, como os títulos sem
+/// exemplar na Lista de desejos.
+class _ShelfCard extends StatelessWidget {
+  const _ShelfCard({
+    required this.item,
+    required this.acao,
+    required this.onTap,
+  });
 
-  final ExemplarStatus status;
-  final Color cor;
+  final _ShelfItem item;
+  final Widget? acao;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final texto = _textoSobre(cor);
+    final entregue = item.status == ExemplarStatus.entregue;
+    final metaLine = item.metaLine;
 
-    return Container(
-      color: cor,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      child: Row(
+    final conteudo = Padding(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(_iconeDoStatus(status), size: 14, color: texto),
-          const SizedBox(width: 6),
+          // A capa ocupa o que sobra: se o texto crescer (fonte maior do
+          // sistema), ela encolhe em vez de estourar o card.
           Expanded(
-            child: Text(
-              status.label.toUpperCase(),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, c) => BookCover(
+                      book: item.book,
+                      width: c.maxWidth,
+                      height: c.maxHeight,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: _SeloStatus(status: item.status),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            item.book.titulo,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.display(fontSize: 16, height: 1.05),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            item.book.autor,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.sans(
+              fontSize: 12,
+              color: AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(height: 6),
+          _Conservacao(estado: item.exemplar?.estadoDeConservacao),
+          if (metaLine != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              metaLine,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: AppTextStyles.mono(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: texto,
-                letterSpacing: 0.9,
+                fontSize: 10.5,
+                color: AppColors.spineTeal,
+                letterSpacing: 0.4,
               ),
             ),
+          ],
+          if (acao != null) ...[
+            const SizedBox(height: 8),
+            acao!,
+          ],
+        ],
+      ),
+    );
+
+    if (entregue) {
+      return Opacity(
+        opacity: 0.55,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.borderData),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(5),
+              child: conteudo,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        border: Border.all(color: AppColors.wood800),
+        borderRadius: BorderRadius.circular(5),
+        boxShadow: const [
+          BoxShadow(
+            color: AppColors.shadowStamped,
+            offset: Offset(2, 2),
           ),
         ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(5),
+          child: conteudo,
+        ),
+      ),
+    );
+  }
+}
+
+/// Selo de status (mesma forma do StatusBadge) na cor do filtro
+/// correspondente, preso no canto da capa como uma etiqueta.
+class _SeloStatus extends StatelessWidget {
+  const _SeloStatus({required this.status});
+
+  final ExemplarStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = _corDoStatus(status);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: cor,
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: AppColors.wood800),
+      ),
+      child: Text(
+        status.label.toUpperCase(),
+        style: AppTextStyles.mono(
+          fontSize: 9,
+          fontWeight: FontWeight.w600,
+          color: _textoSobre(cor),
+          letterSpacing: 0.8,
+        ),
       ),
     );
   }
@@ -658,9 +849,6 @@ class _Conservacao extends StatelessWidget {
   Widget build(BuildContext context) {
     final chave = estado?.trim().toLowerCase();
     final nivel = _niveis[chave] ?? 0;
-    final rotulo = chave == null || chave.isEmpty
-        ? 'Estado não informado'
-        : '${chave[0].toUpperCase()}${chave.substring(1)}';
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -676,18 +864,6 @@ class _Conservacao extends StatelessWidget {
           ),
           if (i < 4) const SizedBox(width: 2),
         ],
-        const SizedBox(width: 7),
-        Expanded(
-          child: Text(
-            rotulo,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.sans(
-              fontSize: 11.5,
-              color: AppColors.ink700,
-            ),
-          ),
-        ),
       ],
     );
   }

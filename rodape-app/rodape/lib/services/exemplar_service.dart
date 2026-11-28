@@ -2,6 +2,7 @@
 import 'package:rodape/models/exemplar.dart';
 import 'package:rodape/models/livro.dart';
 import 'package:rodape/models/profile.dart';
+import 'package:rodape/services/estante_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -50,6 +51,7 @@ class ExemplarService {
       'livro_id': livroId,
       'dono_id': donoId,
     });
+    EstanteStore.i.marcarDesatualizada();
   }
 
   static Future<Exemplar?> obterExemplarById(String id) async {
@@ -151,6 +153,7 @@ class ExemplarService {
         .update(dados)
         .eq('id', exemplarId)
         .eq('dono_id', donoId);
+    EstanteStore.i.marcarDesatualizada();
   }
 
   // Consulta as fotos de um exemplar.
@@ -294,5 +297,6 @@ class ExemplarService {
         .delete()
         .eq('id', exemplarId)
         .eq('dono_id', donoId);
+    EstanteStore.i.marcarDesatualizada();
   }
 }

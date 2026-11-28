@@ -4,6 +4,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:rodape/models/profile.dart';
 import 'package:rodape/services/auth_service.dart';
+import 'package:rodape/services/estante_service.dart';
 import 'package:rodape/services/profile_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -206,6 +207,9 @@ static Future<void> initializeGoogleSignIn() async {
 
     AuthService.loggedUser = null;
     ProfileService.registerModel = Profile.blank();
+
+    // A estante em cache é do usuário que saiu.
+    await EstanteStore.i.limpar();
 
     await HelperPref.setOnboardingDone(false);
   }
