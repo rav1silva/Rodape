@@ -23,16 +23,18 @@ class Notificacao {
   final String cor;
   final DateTime createdAt;
 
-  factory Notificacao.fromMap(Map<String, dynamic> map) => Notificacao(
-    id: map["id"],
-    userId: map["user_id"],
-    tipo: map["tipo"],
-    titulo: map["titulo"],
-    mensagem: map["mensagem"],
-    urgente: map["urgente"],
-    lida: map["lida"],
-    icone: map["icone"],
-    cor: map["cor"],
-    createdAt: map["created_at"],
-  );
+  factory Notificacao.fromMap(Map<String, dynamic> map) {
+    return Notificacao(
+      id: map['id'].toString(),
+      userId: map['user_id'].toString(),
+      tipo: map['tipo']?.toString(),
+      titulo: map['titulo']?.toString() ?? '',
+      mensagem: map['mensagem']?.toString() ?? '',
+      urgente: map['urgente'] == true,
+      lida: map['lida'] == true,
+      icone: map['icone']?.toString() ?? '',
+      cor: map['cor']?.toString() ?? '4282346319',
+      createdAt: DateTime.parse(map['created_at'].toString()),
+    );
+  }
 }
