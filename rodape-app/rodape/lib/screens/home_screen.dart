@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:rodape/extensions/datetime_extensions.dart';
 import 'package:rodape/models/exemplar.dart';
@@ -46,6 +45,8 @@ class HomeScreenState extends State<HomeScreen> {
   late Future<_ProximaAcao> _obterNextActionFuture;
 
   void atualizarAoRetornar() {
+    if (!mounted) return;
+
     setState(() {
       _obterLivrosDesejadosFuture = _obterLivrosPerto();
       _obterNotificacoesFuture = _obterNotificacoes();
@@ -114,9 +115,7 @@ class HomeScreenState extends State<HomeScreen> {
       return [];
     }
 
-    return NotificacaoService.obterNotificacoes(
-      AuthService.loggedUser!,
-    );
+    return NotificacaoService.obterNotificacoes(AuthService.loggedUser!);
   }
 
   Future<_ProximaAcao> _obterNextAction() async {
@@ -178,8 +177,7 @@ class HomeScreenState extends State<HomeScreen> {
       // 3. A lista de desejos está vazia.
       return _ProximaAcao(
         titulo: 'Monte sua lista de desejos',
-        descricao:
-            'Adicione livros que você gostaria de encontrar no Rodapé.',
+        descricao: 'Adicione livros que você gostaria de encontrar no Rodapé.',
         botao: 'Abrir minha lista',
         icone: Icons.bookmark_add_outlined,
         aoClicar: widget.onAbrirLista,
@@ -193,8 +191,7 @@ class HomeScreenState extends State<HomeScreen> {
   _ProximaAcao _acaoGenerica() {
     return _ProximaAcao(
       titulo: 'Que tal compartilhar um livro?',
-      descricao:
-          'Cadastre um exemplar na sua estante e ajude outro leitor a encontrar sua próxima leitura.',
+      descricao: 'Cadastre um exemplar na sua estante e ajude outro leitor a encontrar sua próxima leitura.',
       botao: 'Abrir minha estante',
       icone: Icons.library_books_outlined,
       aoClicar: widget.onAbrirEstante,
@@ -202,11 +199,9 @@ class HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _abrirPedidosRecebidos() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const PedidosRecebidosScreen(),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const PedidosRecebidosScreen()));
 
     if (mounted) {
       atualizarAoRetornar();
@@ -220,9 +215,7 @@ class HomeScreenState extends State<HomeScreen> {
         ? '${exemplar.distancia} km'
         : 'Distância indisponível';
 
-    final frete = (exemplar.frete ?? 0)
-        .toStringAsFixed(2)
-        .replaceAll('.', ',');
+    final frete = (exemplar.frete ?? 0).toStringAsFixed(2).replaceAll('.', ',');
 
     return BookRow(
       book: livro,
@@ -240,10 +233,7 @@ class HomeScreenState extends State<HomeScreen> {
         border: Border.all(color: AppColors.wood800),
         borderRadius: BorderRadius.circular(5),
         boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadowStamped,
-            offset: Offset(2, 2),
-          ),
+          BoxShadow(color: AppColors.shadowStamped, offset: Offset(2, 2)),
         ],
       ),
       child: Column(
@@ -252,11 +242,7 @@ class HomeScreenState extends State<HomeScreen> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                acao.icone,
-                color: AppColors.stampRed600,
-                size: 28,
-              ),
+              Icon(acao.icone, color: AppColors.stampRed600, size: 28),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -312,10 +298,14 @@ class HomeScreenState extends State<HomeScreen> {
                 if (snapshot.connectionState == ConnectionState.done) {
                   return _HomeHeader(
                     notificacoes: snapshot.data ?? [],
+                    onRetornar: atualizarAoRetornar,
                   );
                 }
 
-                return const _HomeHeader(notificacoes: []);
+                return _HomeHeader(
+                  notificacoes: const [],
+                  onRetornar: atualizarAoRetornar,
+                );
               },
             ),
             Expanded(
@@ -379,13 +369,17 @@ class HomeScreenState extends State<HomeScreen> {
                                 ),
                               )
                             else
-                             for (var i = 0; i < livrosExibidos.length; i++)
-  Padding(
-    padding: EdgeInsets.only(
-      bottom: i == livrosExibidos.length - 1 ? 0 : 12,
-    ),
-    child: _construirLivroPerto(livrosExibidos[i]),
-  ),
+                              for (var i = 0; i < livrosExibidos.length; i++)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom: i == livrosExibidos.length - 1
+                                        ? 0
+                                        : 12,
+                                  ),
+                                  child: _construirLivroPerto(
+                                    livrosExibidos[i],
+                                  ),
+                                ),
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 10),
                               child: DashedDivider(),
@@ -419,11 +413,8 @@ class HomeScreenState extends State<HomeScreen> {
                   FutureBuilder<_ProximaAcao>(
                     future: _obterNextActionFuture,
                     builder: (ctx, snapshot) {
-                      if (snapshot.connectionState ==
-                          ConnectionState.waiting) {
-                        return const Center(
-                          child: CircularProgressIndicator(),
-                        );
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
                       }
 
                       if (snapshot.hasError) {
@@ -462,13 +453,14 @@ class _ProximaAcao {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({required this.notificacoes});
+  const _HomeHeader({required this.notificacoes, required this.onRetornar});
 
   final List<Notificacao> notificacoes;
+  final VoidCallback onRetornar;
 
   @override
   Widget build(BuildContext context) {
-    final badges = notificacoes.length;
+    final badges = notificacoes.where((n) => !n.lida).length;
 
     return Container(
       color: AppColors.wood800,
@@ -496,12 +488,16 @@ class _HomeHeader extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               IconButton(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        NotificationsScreen(notificacoes: notificacoes),
-                  ),
-                ),
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          NotificationsScreen(notificacoes: notificacoes),
+                    ),
+                  );
+
+                  onRetornar();
+                },
                 icon: const Icon(
                   Icons.notifications_outlined,
                   color: AppColors.paper100,
