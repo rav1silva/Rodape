@@ -18,7 +18,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/dashed_divider.dart';
 import '../widgets/field_row.dart';
-import '../widgets/rodape_button.dart';
+
 import '../widgets/section_label.dart';
 import '../widgets/stat_indicator.dart';
 
@@ -645,12 +645,7 @@ class _ProfileHeader extends StatelessWidget {
 
           const SizedBox(height: 12),
 
-          RodapeButton(
-            label: 'Resgatar crédito',
-            icon: Icons.paid_outlined,
-            variant: RodapeButtonVariant.accent,
-            onPressed: () {},
-          ),
+         
         ],
       ),
     );
