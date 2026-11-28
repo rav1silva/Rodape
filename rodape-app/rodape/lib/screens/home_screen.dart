@@ -31,7 +31,8 @@ class HomeScreen extends StatefulWidget {
     required this.onAbrirLista,
   });
 
-  final VoidCallback onAbrirPerto;
+  /// Abre a aba "Perto"; [soMinhaLista] liga/desliga o filtro de mesmo nome.
+  final void Function({bool soMinhaLista}) onAbrirPerto;
   final VoidCallback onAbrirEstante;
   final VoidCallback onAbrirLista;
 
@@ -394,7 +395,11 @@ class HomeScreenState extends State<HomeScreen> {
                               label: 'Ver todos em Perto',
                               variant: RodapeButtonVariant.quiet,
                               size: RodapeButtonSize.sm,
-                              onPressed: widget.onAbrirPerto,
+                              // Sem nada da lista por perto, abre com o
+                              // filtro "Só minha lista" desligado.
+                              onPressed: () => widget.onAbrirPerto(
+                                soMinhaLista: livrosExibidos.isNotEmpty,
+                              ),
                             ),
                           ],
                         );

@@ -41,9 +41,11 @@ class NearbyScreenState extends State<NearbyScreen> {
     _obterExemplaresFuture = _obterExemplares();
   }
 
-  void atualizarAoRetornar() {
-  _atualizarFiltros();
-}
+  /// Recarrega a lista; se [soMinhaLista] vier, ajusta esse filtro antes.
+  void atualizarAoRetornar({bool? soMinhaLista}) {
+    if (soMinhaLista != null) _soMinhaLista = soMinhaLista;
+    _atualizarFiltros();
+  }
   Future<List<Exemplar>> _obterExemplares() async {
     final user = AuthService.loggedUser;
 
@@ -426,6 +428,7 @@ final ok = await showDialog<bool>(
           children: [
             FilterChipPill(
               label: 'Só minha lista',
+              color: AppColors.spineOrange,
               active: _soMinhaLista,
               onTap: () {
                 _soMinhaLista = !_soMinhaLista;
@@ -436,6 +439,7 @@ final ok = await showDialog<bool>(
 
             FilterChipPill(
               label: 'Até 3 km',
+              color: AppColors.spineMustard,
               active: _ate3Km,
               onTap: () {
                 _ate3Km = !_ate3Km;
@@ -446,6 +450,7 @@ final ok = await showDialog<bool>(
 
             FilterChipPill(
               label: 'Bom ou melhor',
+              color: AppColors.spineOlive,
               active: _bomOuMelhor,
               onTap: () {
                 _bomOuMelhor = !_bomOuMelhor;
@@ -456,6 +461,7 @@ final ok = await showDialog<bool>(
 
             FilterChipPill(
               label: 'Frete até R\$ ${(AuthService.loggedUser?.freteMaximo ?? 25).toStringAsFixed(2).replaceAll('.', ',')}',
+              color: AppColors.spineTeal,
               active: _freteAte25,
               onTap: () {
                 _freteAte25 = !_freteAte25;

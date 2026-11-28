@@ -235,22 +235,28 @@ class _RootShellState extends State<RootShell> {
   final GlobalKey<NearbyScreenState> _nearbyKey =
       GlobalKey<NearbyScreenState>();
 
+  final GlobalKey<ShelfScreenState> _shelfKey =
+      GlobalKey<ShelfScreenState>();
+
   late final List<Widget> _screens = [
     HomeScreen(
       key: _homeKey,
-      onAbrirPerto: () {
+      onAbrirPerto: ({bool soMinhaLista = true}) {
         setState(() => _index = 1);
-        _nearbyKey.currentState?.atualizarAoRetornar();
+        _nearbyKey.currentState?.atualizarAoRetornar(
+          soMinhaLista: soMinhaLista,
+        );
       },
       onAbrirEstante: () {
         setState(() => _index = 2);
+        _shelfKey.currentState?.atualizarAoRetornar();
       },
       onAbrirLista: () {
         setState(() => _index = 3);
       },
     ),
     NearbyScreen(key: _nearbyKey),
-    const ShelfScreen(),
+    ShelfScreen(key: _shelfKey),
     const WishlistScreen(),
     const ProfileScreen(),
   ];
@@ -275,6 +281,12 @@ class _RootShellState extends State<RootShell> {
 
           if (i == 1) {
             _nearbyKey.currentState?.atualizarAoRetornar();
+          }
+
+          // A estante fica viva no IndexedStack: recarrega ao voltar a ela
+          // para refletir pedidos aceitos/enviados em outras telas.
+          if (mudouDeAba && i == 2) {
+            _shelfKey.currentState?.atualizarAoRetornar();
           }
         },
       ),

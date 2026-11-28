@@ -20,29 +20,35 @@ class PedidoService {
     return first != null ? Pedido.fromMap(first) : null;
   }
 
- static Future<List<Pedido>> pedidosLivro(Livro livro) async {
-  // Primeiro, busca os exemplares associados ao livro.
-  final exemplares = await _db
-      .from("exemplares")
-      .select("id")
-      .eq("livro_id", livro.id);
+  /// Para cada um dos [exemplarIds] que tem pedido em andamento (pendente,
+  /// aceito ou a caminho), devolve o status mais avançado desse pedido.
+  /// Pedidos cancelados ou já entregues não entram.
+  static Future<Map<String, PedidoStatus>> statusPedidosAtivos(
+    List<String> exemplarIds,
+  ) async {
+    if (exemplarIds.isEmpty) return {};
 
-  final ids = exemplares
-      .map((e) => e["id"] as String)
-      .toList();
+    final result = await _db
+        .from("pedidos")
+        .select("exemplar_id, status")
+        .inFilter("exemplar_id", exemplarIds)
+        .inFilter("status", [
+          PedidoStatus.pendente.valor,
+          PedidoStatus.aceito.valor,
+          PedidoStatus.aCaminho.valor,
+        ]);
 
-  if (ids.isEmpty) {
-    return [];
+    final porExemplar = <String, PedidoStatus>{};
+    for (final m in result) {
+      final id = m["exemplar_id"] as String;
+      final status = PedidoStatusX.fromString(m["status"] as String);
+      final atual = porExemplar[id];
+      if (atual == null || status.index > atual.index) {
+        porExemplar[id] = status;
+      }
+    }
+    return porExemplar;
   }
-
-  // Depois, busca os pedidos desses exemplares.
-  final result = await _db
-      .from("pedidos")
-      .select()
-      .inFilter("exemplar_id", ids);
-
-  return result.map(Pedido.fromMap).toList();
-}
 
   static Future<List<Pedido>> obterHistoricoPedidos(Profile user) async {
     if (user.id == null) return [];
