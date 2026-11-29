@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
@@ -16,6 +15,7 @@ import '../widgets/book_cover.dart';
 import '../widgets/filter_chip_pill.dart';
 import '../widgets/rodape_button.dart';
 import '../widgets/rodape_header.dart';
+import '../widgets/rodape_notification.dart';
 
 import 'isbn_scanner_screen.dart';
 import 'pedidos_recebidos_screen.dart';
@@ -25,18 +25,18 @@ import 'meus_pedidos_screen.dart';
 /// Cor de cada filtro/estado na estante, seguindo a ordem das lombadas do
 /// logo: laranja, mostarda, oliva, petróleo e vinho ("Todos", por último).
 Color _corDoStatus(ExemplarStatus status) => switch (status) {
-      ExemplarStatus.disponivel => AppColors.spineOrange,
-      ExemplarStatus.reservado => AppColors.spineMustard,
-      ExemplarStatus.caminho => AppColors.spineOlive,
-      ExemplarStatus.entregue => AppColors.spineTeal,
-    };
+  ExemplarStatus.disponivel => AppColors.spineOrange,
+  ExemplarStatus.reservado => AppColors.spineMustard,
+  ExemplarStatus.caminho => AppColors.spineOlive,
+  ExemplarStatus.entregue => AppColors.spineTeal,
+};
 
 const _corTodos = AppColors.spineWine;
 
 Color _textoSobre(Color fundo) =>
     ThemeData.estimateBrightnessForColor(fundo) == Brightness.dark
-        ? AppColors.paper050
-        : AppColors.ink900;
+    ? AppColors.paper050
+    : AppColors.ink900;
 
 String _formatarData(DateTime data) {
   final dia = data.day.toString().padLeft(2, '0');
@@ -91,28 +91,24 @@ class ShelfScreenState extends State<ShelfScreen> {
   Future<void> _abrirScanner() async {
     if (defaultTargetPlatform == TargetPlatform.linux ||
         defaultTargetPlatform == TargetPlatform.windows) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'O escaneamento precisa ser testado em um dispositivo com câmera compatível.',
-          ),
-        ),
+      RodapeNotification.show(
+        context,
+        'O escaneamento precisa ser testado em um dispositivo com câmera compatível.',
+        tipo: RodapeNotificationType.aviso,
       );
       return;
     }
 
-    final resultado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => const IsbnScannerScreen(),
-      ),
-    );
+    final resultado = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const IsbnScannerScreen()));
 
     if (resultado == true && mounted) _recarregar();
   }
 
   String? get _userId => AuthService.loggedUser?.id;
 
-  /// Último erro já avisado por SnackBar (para não repetir o aviso).
+  /// Último erro já avisado (para não repetir o aviso).
   Object? _erroAvisado;
 
   @override
@@ -161,12 +157,11 @@ class ShelfScreenState extends State<ShelfScreen> {
         !_store.atualizando &&
         Net.i.online) {
       _erroAvisado = erro;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Não foi possível atualizar a estante. Mostrando a última versão.',
-          ),
-        ),
+      RodapeNotification.show(
+        context,
+        'Não foi possível atualizar a estante. Mostrando a última versão.',
+        tipo: RodapeNotificationType.aviso,
+        duracao: const Duration(seconds: 5),
       );
     }
   }
@@ -190,15 +185,10 @@ class ShelfScreenState extends State<ShelfScreen> {
 
   Widget _botaoEscanear() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 12,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: const BoxDecoration(
         color: AppColors.surfaceCard,
-        border: Border(
-          top: BorderSide(color: AppColors.borderHairline),
-        ),
+        border: Border(top: BorderSide(color: AppColors.borderHairline)),
       ),
       child: RodapeButton(
         label: 'Escanear livro',
@@ -211,36 +201,25 @@ class ShelfScreenState extends State<ShelfScreen> {
   Future<void> _abrirPedidosRecebidos() async {
     if (AuthService.loggedUser == null) return;
 
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const PedidosRecebidosScreen(),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const PedidosRecebidosScreen()));
 
     // Aceitar/enviar lá muda o status dos exemplares aqui.
     if (mounted) _recarregar();
   }
 
   Future<void> _abrirMeusPedidos() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const MeusPedidosScreen(),
-      ),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => const MeusPedidosScreen()));
 
     if (mounted) _recarregar();
   }
 
-  Future<void> _abrirDetalhes(
-    Livro livro,
-    Exemplar exemplar,
-  ) async {
+  Future<void> _abrirDetalhes(Livro livro, Exemplar exemplar) async {
     final atualizado = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => ExemplarDetailsScreen(
-          book: livro,
-          exemplar: exemplar,
-        ),
+        builder: (_) => ExemplarDetailsScreen(book: livro, exemplar: exemplar),
       ),
     );
 
@@ -278,12 +257,12 @@ class ShelfScreenState extends State<ShelfScreen> {
   }
 
   String _mensagemVazia() => switch (_filtro) {
-        ExemplarStatus.disponivel => 'Nenhum exemplar disponível.',
-        ExemplarStatus.reservado => 'Nenhum exemplar reservado.',
-        ExemplarStatus.caminho => 'Nenhum livro vindo até você agora.',
-        ExemplarStatus.entregue => 'Você ainda não entregou nenhum exemplar.',
-        null => 'Sua estante está vazia.',
-      };
+    ExemplarStatus.disponivel => 'Nenhum exemplar disponível.',
+    ExemplarStatus.reservado => 'Nenhum exemplar reservado.',
+    ExemplarStatus.caminho => 'Nenhum livro vindo até você agora.',
+    ExemplarStatus.entregue => 'Você ainda não entregou nenhum exemplar.',
+    null => 'Sua estante está vazia.',
+  };
 
   /// Ação do rodapé do card, no mesmo lugar do "Resgatar com crédito" de
   /// Perto e Desejos. Só aparece quando há algo a fazer. Rótulos curtos para
@@ -352,9 +331,7 @@ class ShelfScreenState extends State<ShelfScreen> {
 
                     // Sem cache nenhum: aí sim espera a rede.
                     if (_atualizando || _erro == null) {
-                      return const Center(
-                        child: CircularProgressIndicator(),
-                      );
+                      return const Center(child: CircularProgressIndicator());
                     }
 
                     return Center(
@@ -395,8 +372,9 @@ class ShelfScreenState extends State<ShelfScreen> {
 
                   final itens = _montarItens(data);
 
-                  final exemplares =
-                      itens.where((item) => item.chegando == null).length;
+                  final exemplares = itens
+                      .where((item) => item.chegando == null)
+                      .length;
 
                   // Só conta o que ainda depende do dono: aceitar ou enviar.
                   // Depois de "Marcar como enviado" o exemplar sai do aviso.
@@ -469,69 +447,71 @@ class ShelfScreenState extends State<ShelfScreen> {
                           ),
                         ),
                       ),
-                      const Divider(
-                        height: 1,
-                        color: AppColors.borderHairline,
-                      ),
+                      const Divider(height: 1, color: AppColors.borderHairline),
                       Expanded(
                         child: RefreshIndicator(
                           onRefresh: _forcarAtualizacao,
                           child: itensFiltrados.isEmpty
-                            ? ListView(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                children: [
-                                  const SizedBox(height: 80),
-                                  Center(
-                                    child: Text(
-                                      _mensagemVazia(),
-                                      style: AppTextStyles.sans(
-                                        fontSize: 14,
-                                        color: AppColors.ink700,
+                              ? ListView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  children: [
+                                    const SizedBox(height: 80),
+                                    Center(
+                                      child: Text(
+                                        _mensagemVazia(),
+                                        style: AppTextStyles.sans(
+                                          fontSize: 14,
+                                          color: AppColors.ink700,
+                                        ),
                                       ),
                                     ),
+                                  ],
+                                )
+                              : GridView.builder(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    14,
+                                    16,
+                                    24,
                                   ),
-                                ],
-                              )
-                            : GridView.builder(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 14, 16, 24),
-                                // 2 por linha no celular (mais em telas
-                                // largas). Altura fixa: a capa é quem
-                                // encolhe se o texto precisar de espaço.
-                                gridDelegate:
-                                    SliverGridDelegateWithMaxCrossAxisExtent(
-                                  maxCrossAxisExtent: 220,
-                                  mainAxisSpacing: 14,
-                                  crossAxisSpacing: 12,
-                                  mainAxisExtent: itensFiltrados.any(
-                                    (item) => _acao(item) != null,
-                                  )
-                                      ? 330
-                                      : 288,
-                                ),
-                                itemCount: itensFiltrados.length,
-                                itemBuilder: (context, index) {
-                                  final item = itensFiltrados[index];
+                                  // 2 por linha no celular (mais em telas
+                                  // largas). Altura fixa: a capa é quem
+                                  // encolhe se o texto precisar de espaço.
+                                  gridDelegate:
+                                      SliverGridDelegateWithMaxCrossAxisExtent(
+                                        maxCrossAxisExtent: 220,
+                                        mainAxisSpacing: 14,
+                                        crossAxisSpacing: 12,
+                                        mainAxisExtent:
+                                            itensFiltrados.any(
+                                              (item) => _acao(item) != null,
+                                            )
+                                            ? 330
+                                            : 288,
+                                      ),
+                                  itemCount: itensFiltrados.length,
+                                  itemBuilder: (context, index) {
+                                    final item = itensFiltrados[index];
 
-                                  return _ShelfCard(
-                                    item: item,
-                                    acao: _acao(item),
-                                    onTap: () {
-                                      if (item.chegando != null) {
-                                        _abrirMeusPedidos();
-                                      } else if (item.exemplar != null) {
-                                        _abrirDetalhes(
-                                          item.book,
-                                          item.exemplar!,
-                                        );
-                                      }
-                                    },
-                                  );
-                                },
-                              ),
+                                    return _ShelfCard(
+                                      item: item,
+                                      acao: _acao(item),
+                                      onTap: () {
+                                        if (item.chegando != null) {
+                                          _abrirMeusPedidos();
+                                        } else if (item.exemplar != null) {
+                                          _abrirDetalhes(
+                                            item.book,
+                                            item.exemplar!,
+                                          );
+                                        }
+                                      },
+                                    );
+                                  },
+                                ),
                         ),
                       ),
                     ],
@@ -727,10 +707,7 @@ class _ShelfCard extends StatelessWidget {
             item.book.autor,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.sans(
-              fontSize: 12,
-              color: AppColors.textMuted,
-            ),
+            style: AppTextStyles.sans(fontSize: 12, color: AppColors.textMuted),
           ),
           const SizedBox(height: 6),
           _Conservacao(estado: item.exemplar?.estadoDeConservacao),
@@ -747,10 +724,7 @@ class _ShelfCard extends StatelessWidget {
               ),
             ),
           ],
-          if (acao != null) ...[
-            const SizedBox(height: 8),
-            acao!,
-          ],
+          if (acao != null) ...[const SizedBox(height: 8), acao!],
         ],
       ),
     );
@@ -781,10 +755,7 @@ class _ShelfCard extends StatelessWidget {
         border: Border.all(color: AppColors.wood800),
         borderRadius: BorderRadius.circular(5),
         boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadowStamped,
-            offset: Offset(2, 2),
-          ),
+          BoxShadow(color: AppColors.shadowStamped, offset: Offset(2, 2)),
         ],
       ),
       child: Material(
@@ -905,10 +876,7 @@ class _EmptyShelf extends StatelessWidget {
             'Escaneie o código de barras de um livro que você já leu. Ele entra na '
             'rede na mesma hora e passa a valer crédito quando alguém pedir o título.',
             textAlign: TextAlign.center,
-            style: AppTextStyles.sans(
-              fontSize: 15,
-              color: AppColors.ink700,
-            ),
+            style: AppTextStyles.sans(fontSize: 15, color: AppColors.ink700),
           ),
         ],
       ),

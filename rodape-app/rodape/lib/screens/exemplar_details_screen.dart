@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -6,6 +5,7 @@ import 'package:rodape/models/exemplar.dart';
 import 'package:rodape/models/livro.dart';
 import 'package:rodape/services/auth_service.dart';
 import 'package:rodape/services/exemplar_service.dart';
+import 'package:rodape/widgets/rodape_notification.dart';
 
 class ExemplarDetailsScreen extends StatefulWidget {
   const ExemplarDetailsScreen({
@@ -18,12 +18,10 @@ class ExemplarDetailsScreen extends StatefulWidget {
   final Exemplar exemplar;
 
   @override
-  State<ExemplarDetailsScreen> createState() =>
-      _ExemplarDetailsScreenState();
+  State<ExemplarDetailsScreen> createState() => _ExemplarDetailsScreenState();
 }
 
-class _ExemplarDetailsScreenState
-    extends State<ExemplarDetailsScreen> {
+class _ExemplarDetailsScreenState extends State<ExemplarDetailsScreen> {
   final _picker = ImagePicker();
 
   late String _estado;
@@ -33,13 +31,7 @@ class _ExemplarDetailsScreenState
   bool _carregando = true;
   bool _salvando = false;
 
-  final List<String> _estados = [
-    'novo',
-    'muito bom',
-    'bom',
-    'regular',
-    'ruim',
-  ];
+  final List<String> _estados = ['novo', 'muito bom', 'bom', 'regular', 'ruim'];
 
   String? get _donoId => AuthService.loggedUser?.id;
 
@@ -50,6 +42,20 @@ class _ExemplarDetailsScreenState
     _estado = widget.exemplar.estadoDeConservacao.toLowerCase();
 
     _carregarFotos();
+  }
+
+  void _mensagem(String mensagem) {
+    final texto = mensagem.toLowerCase();
+
+    final tipo = texto.contains('erro') || texto.contains('não foi possível')
+        ? RodapeNotificationType.erro
+        : texto.contains('sucesso') ||
+              texto.contains('adicionada') ||
+              texto.contains('removida')
+        ? RodapeNotificationType.sucesso
+        : RodapeNotificationType.informacao;
+
+    RodapeNotification.show(context, mensagem, tipo: tipo);
   }
 
   Future<void> _carregarFotos() async {
@@ -70,12 +76,6 @@ class _ExemplarDetailsScreenState
       setState(() => _carregando = false);
       _mensagem('Não foi possível carregar as fotos: $e');
     }
-  }
-
-  void _mensagem(String mensagem) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensagem)),
-    );
   }
 
   Future<void> _salvar() async {
@@ -117,10 +117,7 @@ class _ExemplarDetailsScreenState
     }
 
     try {
-      final foto = await _picker.pickImage(
-        source: origem,
-        imageQuality: 85,
-      );
+      final foto = await _picker.pickImage(source: origem, imageQuality: 85);
 
       if (foto == null) return;
 
@@ -146,9 +143,7 @@ class _ExemplarDetailsScreenState
     }
   }
 
-  Future<void> _excluirFoto(
-    Map<String, dynamic> foto,
-  ) async {
+  Future<void> _excluirFoto(Map<String, dynamic> foto) async {
     final donoId = _donoId;
 
     if (donoId == null) return;
@@ -157,9 +152,7 @@ class _ExemplarDetailsScreenState
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Excluir foto'),
-        content: const Text(
-          'Deseja remover esta foto do exemplar?',
-        ),
+        content: const Text('Deseja remover esta foto do exemplar?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -243,9 +236,7 @@ class _ExemplarDetailsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gerenciar exemplar'),
-      ),
+      appBar: AppBar(title: const Text('Gerenciar exemplar')),
       body: _salvando
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -261,30 +252,20 @@ class _ExemplarDetailsScreenState
                           const Icon(Icons.menu_book, size: 100),
                     ),
                   ),
-
                 const SizedBox(height: 20),
-
                 Text(
                   widget.book.titulo,
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
-
                 const SizedBox(height: 6),
-
                 Text('Autor: ${widget.book.autor}'),
-
-                if (widget.book.isbn != null)
-                  Text('ISBN: ${widget.book.isbn}'),
-
+                if (widget.book.isbn != null) Text('ISBN: ${widget.book.isbn}'),
                 const Divider(height: 32),
-
                 Text(
                   'Estado de conservação',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-
                 const SizedBox(height: 8),
-
                 DropdownButtonFormField<String>(
                   initialValue: _estado,
                   decoration: const InputDecoration(
@@ -304,22 +285,17 @@ class _ExemplarDetailsScreenState
                     }
                   },
                 ),
-
                 const SizedBox(height: 28),
-
                 Text(
                   'Fotos desta cópia',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-
                 const SizedBox(height: 12),
-
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () =>
-                            _adicionarFoto(ImageSource.gallery),
+                        onPressed: () => _adicionarFoto(ImageSource.gallery),
                         icon: const Icon(Icons.photo_library_outlined),
                         label: const Text('Galeria'),
                       ),
@@ -327,25 +303,18 @@ class _ExemplarDetailsScreenState
                     const SizedBox(width: 10),
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () =>
-                            _adicionarFoto(ImageSource.camera),
+                        onPressed: () => _adicionarFoto(ImageSource.camera),
                         icon: const Icon(Icons.camera_alt_outlined),
                         label: const Text('Câmera'),
                       ),
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 16),
-
                 if (_carregando)
-                  const Center(
-                    child: CircularProgressIndicator(),
-                  )
+                  const Center(child: CircularProgressIndicator())
                 else if (_fotos.isEmpty)
-                  const Text(
-                    'Nenhuma foto adicionada a esta cópia.',
-                  )
+                  const Text('Nenhuma foto adicionada a esta cópia.')
                 else
                   GridView.builder(
                     shrinkWrap: true,
@@ -353,10 +322,10 @@ class _ExemplarDetailsScreenState
                     itemCount: _fotos.length,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                    ),
+                          crossAxisCount: 3,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                        ),
                     itemBuilder: (context, index) {
                       final foto = _fotos[index];
 
@@ -387,23 +356,17 @@ class _ExemplarDetailsScreenState
                       );
                     },
                   ),
-
                 const SizedBox(height: 28),
-
                 FilledButton(
                   onPressed: _salvando ? null : _salvar,
                   child: const Text('Salvar alterações'),
                 ),
-
                 const SizedBox(height: 12),
-
                 OutlinedButton.icon(
                   onPressed: _salvando ? null : _excluirExemplar,
                   icon: const Icon(Icons.delete_outline),
                   label: const Text('Remover da minha estante'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                  ),
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
                 ),
               ],
             ),

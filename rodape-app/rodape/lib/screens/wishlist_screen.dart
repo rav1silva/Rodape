@@ -20,6 +20,7 @@ import '../widgets/book_row.dart';
 import '../widgets/rodape_button.dart';
 import '../widgets/rodape_header.dart';
 import '../widgets/rodape_text_field.dart';
+import '../widgets/rodape_notification.dart';
 
 class WishlistScreen extends StatefulWidget {
   const WishlistScreen({super.key});
@@ -145,8 +146,10 @@ class _WishlistScreenState extends State<WishlistScreen> {
         .toList();
 
     if (disponiveis.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nenhum exemplar disponível no momento.')),
+      RodapeNotification.show(
+        context,
+        'Nenhum exemplar disponível no momento.',
+        tipo: RodapeNotificationType.aviso,
       );
       return;
     }
@@ -154,8 +157,10 @@ class _WishlistScreenState extends State<WishlistScreen> {
     final Exemplar exemplar = disponiveis.first;
 
     if (user.saldoCredito < exemplar.creditos) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Saldo de créditos insuficiente.')),
+      RodapeNotification.show(
+        context,
+        'Saldo de créditos insuficiente.',
+        tipo: RodapeNotificationType.aviso,
       );
       return;
     }
@@ -275,16 +280,21 @@ class _WishlistScreenState extends State<WishlistScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Pedido realizado com sucesso!')),
+      RodapeNotification.show(
+        context,
+        'Pedido realizado com sucesso!',
+        tipo: RodapeNotificationType.sucesso,
       );
 
       await _carregar();
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Não foi possível realizar o resgate: $e')),
+      RodapeNotification.show(
+        context,
+        'Não foi possível realizar o resgate: $e',
+        tipo: RodapeNotificationType.erro,
+        duracao: const Duration(seconds: 5),
       );
     }
   }

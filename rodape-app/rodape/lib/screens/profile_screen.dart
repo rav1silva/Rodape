@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:rodape/extensions/datetime_extensions.dart';
 import 'package:rodape/extensions/string_extensions.dart';
@@ -11,6 +10,7 @@ import 'package:rodape/services/livro_service.dart';
 import 'package:rodape/services/pedido_service.dart';
 import 'package:rodape/services/profile_service.dart';
 
+import '../widgets/rodape_notification.dart';
 import 'edit_profile_screen.dart';
 import 'meus_pedidos_screen.dart';
 import 'settings_screen.dart';
@@ -63,9 +63,11 @@ class ProfileScreenState extends State<ProfileScreen> {
 
     final user = AuthService.loggedUser;
     if (user != null) {
-      PedidoService.contarTrocas(user).then((t) {
-        if (mounted) setState(() => _trocas = t);
-      }).catchError((_) {});
+      PedidoService.contarTrocas(user)
+          .then((t) {
+            if (mounted) setState(() => _trocas = t);
+          })
+          .catchError((_) {});
     }
   }
 
@@ -74,9 +76,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       return [];
     }
 
-    return await CreditoService.obterHistorico(
-      AuthService.loggedUser!,
-    );
+    return await CreditoService.obterHistorico(AuthService.loggedUser!);
   }
 
   Future<List<Pedido>> _obterHistoricoPedidos() async {
@@ -94,9 +94,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       );
 
       if (pedido.exemplar != null) {
-        pedido.livro = await LivroService.obterById(
-          pedido.exemplar!.livroId,
-        );
+        pedido.livro = await LivroService.obterById(pedido.exemplar!.livroId);
       }
     }
 
@@ -104,11 +102,9 @@ class ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _editarPerfil() async {
-    final alterado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => const EditProfileScreen(),
-      ),
-    );
+    final alterado = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const EditProfileScreen()));
 
     if (alterado == true && mounted) {
       setState(() {});
@@ -121,9 +117,7 @@ class ProfileScreenState extends State<ProfileScreen> {
     if (user == null) return;
 
     final controller = TextEditingController(
-      text: user.freteMaximo
-          .toStringAsFixed(2)
-          .replaceAll('.', ','),
+      text: user.freteMaximo.toStringAsFixed(2).replaceAll('.', ','),
     );
 
     try {
@@ -135,9 +129,7 @@ class ProfileScreenState extends State<ProfileScreen> {
           content: TextField(
             controller: controller,
             autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: const InputDecoration(
               labelText: 'Valor máximo em reais',
               prefixText: 'R\$ ',
@@ -162,19 +154,13 @@ class ProfileScreenState extends State<ProfileScreen> {
 
       if (resultado == null || !mounted) return;
 
-      final novoValor = double.tryParse(
-        resultado.trim().replaceAll(',', '.'),
-      );
+      final novoValor = double.tryParse(resultado.trim().replaceAll(',', '.'));
 
-      if (novoValor == null ||
-          !novoValor.isFinite ||
-          novoValor < 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Informe um valor válido e não negativo.',
-            ),
-          ),
+      if (novoValor == null || !novoValor.isFinite || novoValor < 0) {
+        RodapeNotification.show(
+          context,
+          'Informe um valor válido e não negativo.',
+          tipo: RodapeNotificationType.aviso,
         );
         return;
       }
@@ -185,9 +171,7 @@ class ProfileScreenState extends State<ProfileScreen> {
       );
 
       if (atualizado == null) {
-        throw Exception(
-          'Não foi possível atualizar o frete máximo.',
-        );
+        throw Exception('Não foi possível atualizar o frete máximo.');
       }
 
       AuthService.loggedUser = atualizado;
@@ -196,20 +180,19 @@ class ProfileScreenState extends State<ProfileScreen> {
 
       setState(() {});
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Frete máximo atualizado com sucesso!',
-          ),
-        ),
+      RodapeNotification.show(
+        context,
+        'Frete máximo atualizado com sucesso!',
+        tipo: RodapeNotificationType.sucesso,
       );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erro ao atualizar frete: $e'),
-        ),
+      RodapeNotification.show(
+        context,
+        'Erro ao atualizar frete: $e',
+        tipo: RodapeNotificationType.erro,
+        duracao: const Duration(seconds: 5),
       );
     } finally {
       controller.dispose();
@@ -231,18 +214,11 @@ class ProfileScreenState extends State<ProfileScreen> {
             bottom: false,
             child: Column(
               children: [
-                _ProfileHeader(
-                  onEdit: _editarPerfil,
-                ),
+                _ProfileHeader(onEdit: _editarPerfil),
 
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      16,
-                      14,
-                      16,
-                      24,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                     children: [
                       Row(
                         children: [
@@ -272,32 +248,23 @@ class ProfileScreenState extends State<ProfileScreen> {
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) =>
-                                    const MeusPedidosScreen(),
+                                builder: (_) => const MeusPedidosScreen(),
                               ),
                             );
                           },
-                          icon: const Icon(
-                            Icons.shopping_bag_outlined,
-                          ),
+                          icon: const Icon(Icons.shopping_bag_outlined),
                           label: const Text('Meus pedidos'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: AppColors.wood600,
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 14,
-                            ),
-                            side: const BorderSide(
-                              color: AppColors.wood600,
-                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            side: const BorderSide(color: AppColors.wood600),
                           ),
                         ),
                       ),
 
                       const SizedBox(height: 18),
 
-                      const SectionLabel(
-                        label: 'Extrato de crédito',
-                      ),
+                      const SectionLabel(label: 'Extrato de crédito'),
 
                       const SizedBox(height: 6),
 
@@ -333,16 +300,13 @@ class ProfileScreenState extends State<ProfileScreen> {
 
                       const SizedBox(height: 18),
 
-                      const SectionLabel(
-                        label: 'Histórico de circulação',
-                      ),
+                      const SectionLabel(label: 'Histórico de circulação'),
 
                       const SizedBox(height: 10),
 
                       for (final h in _historicoPedidos) ...[
                         Row(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             Container(
                               width: 34,
@@ -350,14 +314,9 @@ class ProfileScreenState extends State<ProfileScreen> {
                               clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
                                 color: h.livro?.corLombada != null
-                                    ? Color(
-                                        int.parse(
-                                          h.livro!.corLombada!,
-                                        ),
-                                      )
+                                    ? Color(int.parse(h.livro!.corLombada!))
                                     : Colors.white,
-                                borderRadius:
-                                    BorderRadius.circular(2),
+                                borderRadius: BorderRadius.circular(2),
                               ),
                               child: h.livro?.capaUrl == null
                                   ? null
@@ -373,15 +332,13 @@ class ProfileScreenState extends State<ProfileScreen> {
 
                             Expanded(
                               child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     h.livro?.titulo ?? "",
                                     style: AppTextStyles.sans(
                                       fontSize: 14,
-                                      fontWeight:
-                                          FontWeight.w600,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   Text(
@@ -400,9 +357,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                       ],
 
                       const Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 10,
-                        ),
+                        padding: EdgeInsets.symmetric(vertical: 10),
                         child: DashedDivider(),
                       ),
 
@@ -418,12 +373,10 @@ class ProfileScreenState extends State<ProfileScreen> {
                           borderRadius: BorderRadius.circular(3),
                         ),
                         child: Column(
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
                                   'FRETE MÁXIMO',
@@ -440,16 +393,13 @@ class ProfileScreenState extends State<ProfileScreen> {
                                       'R\$ ${user.freteMaximo.toStringAsFixed(2).replaceAll('.', ',')}',
                                       style: AppTextStyles.mono(
                                         fontSize: 15,
-                                        fontWeight:
-                                            FontWeight.w600,
+                                        fontWeight: FontWeight.w600,
                                         color: AppColors.ink900,
                                       ),
                                     ),
                                     IconButton(
-                                      onPressed:
-                                          _editarFreteMaximo,
-                                      tooltip:
-                                          'Editar frete máximo',
+                                      onPressed: _editarFreteMaximo,
+                                      tooltip: 'Editar frete máximo',
                                       icon: const Icon(
                                         Icons.edit_outlined,
                                         size: 18,
@@ -464,16 +414,12 @@ class ProfileScreenState extends State<ProfileScreen> {
                             const SizedBox(height: 8),
 
                             ClipRRect(
-                              borderRadius:
-                                  BorderRadius.circular(2),
+                              borderRadius: BorderRadius.circular(2),
                               child: LinearProgressIndicator(
-                                value: (user.freteMaximo / 65)
-                                    .clamp(0.0, 1.0),
+                                value: (user.freteMaximo / 65).clamp(0.0, 1.0),
                                 minHeight: 4,
-                                backgroundColor:
-                                    AppColors.paper300,
-                                valueColor:
-                                    const AlwaysStoppedAnimation(
+                                backgroundColor: AppColors.paper300,
+                                valueColor: const AlwaysStoppedAnimation(
                                   AppColors.wood600,
                                 ),
                               ),
@@ -494,9 +440,7 @@ class ProfileScreenState extends State<ProfileScreen> {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({
-    required this.onEdit,
-  });
+  const _ProfileHeader({required this.onEdit});
 
   final VoidCallback onEdit;
 
@@ -511,10 +455,7 @@ class _ProfileHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       color: AppColors.wood800,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 18,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -537,8 +478,7 @@ class _ProfileHeader extends StatelessWidget {
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'DESDE ${user.createdAt?.toDate() ?? ""}',
@@ -574,9 +514,7 @@ class _ProfileHeader extends StatelessWidget {
 
               IconButton(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const SettingsScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const SettingsScreen()),
                 ),
                 tooltip: 'Configurações',
                 icon: const Icon(
@@ -593,18 +531,13 @@ class _ProfileHeader extends StatelessWidget {
           Container(
             padding: const EdgeInsets.only(top: 10),
             decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: AppColors.borderOnWood,
-                ),
-              ),
+              border: Border(top: BorderSide(color: AppColors.borderOnWood)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'SALDO DE CRÉDITO',
@@ -644,8 +577,6 @@ class _ProfileHeader extends StatelessWidget {
           ),
 
           const SizedBox(height: 12),
-
-         
         ],
       ),
     );

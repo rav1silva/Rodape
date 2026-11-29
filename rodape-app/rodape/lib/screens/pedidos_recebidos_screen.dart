@@ -1,20 +1,19 @@
-
 import 'package:flutter/material.dart';
 import 'package:rodape/models/pedido.dart';
 import 'package:rodape/services/auth_service.dart';
 import 'package:rodape/services/pedido_service.dart';
 import 'package:rodape/widgets/book_cover.dart';
 
+import '../widgets/rodape_notification.dart';
+
 class PedidosRecebidosScreen extends StatefulWidget {
   const PedidosRecebidosScreen({super.key});
 
   @override
-  State<PedidosRecebidosScreen> createState() =>
-      _PedidosRecebidosScreenState();
+  State<PedidosRecebidosScreen> createState() => _PedidosRecebidosScreenState();
 }
 
-class _PedidosRecebidosScreenState
-    extends State<PedidosRecebidosScreen> {
+class _PedidosRecebidosScreenState extends State<PedidosRecebidosScreen> {
   late Future<List<Pedido>> _pedidosFuture;
 
   final Set<String> _processando = {};
@@ -45,15 +44,25 @@ class _PedidosRecebidosScreenState
   void _mensagem(String texto) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(texto)),
+    final erro =
+        texto.toLowerCase().contains('não foi possível') ||
+        texto.toLowerCase().contains('erro');
+
+    final aviso = texto.toLowerCase().contains('faça login');
+
+    RodapeNotification.show(
+      context,
+      texto,
+      tipo: erro
+          ? RodapeNotificationType.erro
+          : aviso
+          ? RodapeNotificationType.aviso
+          : RodapeNotificationType.sucesso,
+      duracao: erro ? const Duration(seconds: 5) : const Duration(seconds: 3),
     );
   }
 
-  Future<void> _executarAcao(
-    Pedido pedido,
-    PedidoStatus novoStatus,
-  ) async {
+  Future<void> _executarAcao(Pedido pedido, PedidoStatus novoStatus) async {
     final user = AuthService.loggedUser;
 
     if (user == null || user.id == null) {
@@ -182,10 +191,7 @@ class _PedidosRecebidosScreenState
             const SizedBox(height: 7),
             Text(
               titulo,
-              style: const TextStyle(
-                color: Colors.black54,
-                fontSize: 11,
-              ),
+              style: const TextStyle(color: Colors.black54, fontSize: 11),
             ),
             const SizedBox(height: 3),
             Text(
@@ -209,20 +215,17 @@ class _PedidosRecebidosScreenState
     final cor = pendente
         ? const Color(0xFF9A6B20)
         : aCaminho
-            ? Colors.blue.shade800
-            : _marrom;
+        ? Colors.blue.shade800
+        : _marrom;
 
     final fundo = pendente
         ? const Color(0xFFFFF0CE)
         : aCaminho
-            ? Colors.blue.shade50
-            : const Color(0xFFECE5DB);
+        ? Colors.blue.shade50
+        : const Color(0xFFECE5DB);
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: fundo,
         borderRadius: BorderRadius.circular(20),
@@ -234,8 +237,8 @@ class _PedidosRecebidosScreenState
             pendente
                 ? Icons.schedule
                 : aCaminho
-                    ? Icons.local_shipping_outlined
-                    : Icons.bookmark_outline,
+                ? Icons.local_shipping_outlined
+                : Icons.bookmark_outline,
             color: cor,
             size: 15,
           ),
@@ -261,9 +264,7 @@ class _PedidosRecebidosScreenState
         children: [
           Expanded(
             child: OutlinedButton(
-              onPressed: carregando
-                  ? null
-                  : () => _recusarPedido(pedido),
+              onPressed: carregando ? null : () => _recusarPedido(pedido),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.red.shade700,
               ),
@@ -275,10 +276,7 @@ class _PedidosRecebidosScreenState
             child: ElevatedButton(
               onPressed: carregando
                   ? null
-                  : () => _executarAcao(
-                        pedido,
-                        PedidoStatus.aceito,
-                      ),
+                  : () => _executarAcao(pedido, PedidoStatus.aceito),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _marrom,
                 foregroundColor: Colors.white,
@@ -296,10 +294,7 @@ class _PedidosRecebidosScreenState
         child: ElevatedButton.icon(
           onPressed: carregando
               ? null
-              : () => _executarAcao(
-                    pedido,
-                    PedidoStatus.aCaminho,
-                  ),
+              : () => _executarAcao(pedido, PedidoStatus.aCaminho),
           icon: const Icon(Icons.local_shipping_outlined),
           label: const Text('Marcar como enviado'),
           style: ElevatedButton.styleFrom(
@@ -320,10 +315,7 @@ class _PedidosRecebidosScreenState
         ),
         child: Row(
           children: [
-            const Icon(
-              Icons.event_outlined,
-              color: Colors.blueGrey,
-            ),
+            const Icon(Icons.event_outlined, color: Colors.blueGrey),
             const SizedBox(width: 9),
             Expanded(
               child: Text(
@@ -472,11 +464,7 @@ class _PedidosRecebidosScreenState
       physics: const AlwaysScrollableScrollPhysics(),
       children: const [
         SizedBox(height: 110),
-        Icon(
-          Icons.menu_book_outlined,
-          size: 65,
-          color: Color(0xFFB7A58F),
-        ),
+        Icon(Icons.menu_book_outlined, size: 65, color: Color(0xFFB7A58F)),
         SizedBox(height: 18),
         Center(
           child: Text(
@@ -495,11 +483,7 @@ class _PedidosRecebidosScreenState
             'Quando alguém solicitar um dos seus livros, '
             'o pedido aparecerá aqui.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.black54,
-              fontSize: 13,
-              height: 1.5,
-            ),
+            style: TextStyle(color: Colors.black54, fontSize: 13, height: 1.5),
           ),
         ),
       ],
@@ -516,10 +500,7 @@ class _PedidosRecebidosScreenState
         elevation: 0,
         title: const Text(
           'Pedidos recebidos',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
       ),
       body: FutureBuilder<List<Pedido>>(
@@ -538,11 +519,7 @@ class _PedidosRecebidosScreenState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.error_outline,
-                      size: 45,
-                      color: _marrom,
-                    ),
+                    const Icon(Icons.error_outline, size: 45, color: _marrom),
                     const SizedBox(height: 12),
                     const Text(
                       'Não foi possível carregar os pedidos.',

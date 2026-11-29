@@ -16,6 +16,7 @@ import '../theme/app_text_styles.dart';
 import '../widgets/public_profile_badge.dart';
 import '../widgets/rodape_button.dart';
 import '../widgets/rodape_text_field.dart';
+import '../widgets/rodape_notification.dart';
 import '../widgets/step_progress_header.dart';
 import 'legal_screen.dart';
 
@@ -78,12 +79,10 @@ class _NameStepScreenState extends State<NameStepScreen> {
 
   Future<void> _continuar() async {
     if (!_documentosAceitos) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Você precisa aceitar os termos e a política de privacidade.',
-          ),
-        ),
+      RodapeNotification.show(
+        context,
+        'Você precisa aceitar os termos e a política de privacidade.',
+        tipo: RodapeNotificationType.aviso,
       );
       return;
     }
@@ -126,24 +125,25 @@ class _NameStepScreenState extends State<NameStepScreen> {
 
       debugPrint('[CADASTRO] Perfil criado.');
 
-     // ETAPAS 2, 3 e 4 - Processar desejos sem apagar listas vazias.
-final livrosSelecionados = ProfileService.registerModel.livros;
+      // ETAPAS 2, 3 e 4 - Processar desejos sem apagar listas vazias.
+      final livrosSelecionados = ProfileService.registerModel.livros;
 
-if (livrosSelecionados.isNotEmpty) {
-  final listaDesejos = livrosSelecionados
-      .map(
-        (livro) => Desejo(
-          id: const Uuid().v4(),
-          livroId: livro.id,
-          userId: perfil.id!,
-        ),
-      )
-      .toList();
+      if (livrosSelecionados.isNotEmpty) {
+        final listaDesejos = livrosSelecionados
+            .map(
+              (livro) => Desejo(
+                id: const Uuid().v4(),
+                livroId: livro.id,
+                userId: perfil.id!,
+              ),
+            )
+            .toList();
 
-  // Substitui os desejos somente quando há uma nova seleção.
-  await DesejoService.removerDesejos(perfil);
-  await DesejoService.adicionarDesejos(listaDesejos);
-}
+        // Substitui os desejos somente quando há uma nova seleção.
+        await DesejoService.removerDesejos(perfil);
+        await DesejoService.adicionarDesejos(listaDesejos);
+      }
+
       debugPrint('[CADASTRO] Desejos processados.');
 
       // ETAPA 5 - Marcar cadastro concluído.
@@ -169,15 +169,18 @@ if (livrosSelecionados.isNotEmpty) {
 
       setState(() => _salvando = false);
 
-      // outro cadastro usou o mesmo telefone entre a
+      // Outro cadastro usou o mesmo telefone entre a
       // checagem da tela anterior e este insert.
       final mensagem = ProfileService.isTelefoneDuplicado(e)
           ? 'Este telefone já está cadastrado em outra conta. Volte e '
               'informe outro número.'
           : 'Não foi possível concluir o cadastro. Tente novamente.';
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(mensagem)),
+      RodapeNotification.show(
+        context,
+        mensagem,
+        tipo: RodapeNotificationType.erro,
+        duracao: const Duration(seconds: 5),
       );
     }
   }

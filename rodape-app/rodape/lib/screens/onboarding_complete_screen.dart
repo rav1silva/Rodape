@@ -1,10 +1,10 @@
-
 import 'package:flutter/material.dart';
 import 'package:rodape/models/onboarding_args.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/rodape_button.dart';
+import '../widgets/rodape_notification.dart';
 import 'isbn_scanner_screen.dart';
 
 class OnboardingCompleteScreen extends StatelessWidget {
@@ -13,28 +13,23 @@ class OnboardingCompleteScreen extends StatelessWidget {
   final OnboardingCompleteArgs args;
 
   Future<void> _escanearLivro(BuildContext context) async {
-    final resultado = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => const IsbnScannerScreen(),
-      ),
-    );
+    final resultado = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const IsbnScannerScreen()));
 
     if (!context.mounted) return;
 
     if (resultado == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Livro adicionado! Você pode escanear outro.'),
-        ),
+      RodapeNotification.show(
+        context,
+        'Livro adicionado! Você pode escanear outro.',
+        tipo: RodapeNotificationType.sucesso,
       );
     }
   }
 
   void _irParaHome(BuildContext context) {
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      '/home',
-      (route) => false,
-    );
+    Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
   }
 
   @override

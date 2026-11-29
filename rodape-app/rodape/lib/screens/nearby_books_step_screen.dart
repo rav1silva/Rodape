@@ -12,6 +12,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/book_row.dart';
 import '../widgets/rodape_button.dart';
+import '../widgets/rodape_notification.dart';
 import '../widgets/rodape_text_field.dart';
 import '../widgets/step_progress_header.dart';
 
@@ -57,10 +58,10 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
     final jaAdicionado = _lista.any((livro) => livro.id == book.id);
 
     if (jaAdicionado) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Este livro já está na sua lista.'),
-        ),
+      RodapeNotification.show(
+        context,
+        'Este livro já está na sua lista.',
+        tipo: RodapeNotificationType.aviso,
       );
       return;
     }
@@ -75,8 +76,7 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
     if (!mounted) return;
 
     // Verifica novamente após a operação assíncrona.
-    final aindaNaoAdicionado =
-        !_lista.any((livro) => livro.id == book.id);
+    final aindaNaoAdicionado = !_lista.any((livro) => livro.id == book.id);
 
     if (!aindaNaoAdicionado) return;
 
@@ -89,11 +89,8 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
   }
 
   void _abrirDetalhes(Livro book) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BookDetailsScreen(book: book),
-      ),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => BookDetailsScreen(book: book)));
   }
 
   @override
@@ -110,10 +107,8 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
       return;
     }
 
-    Navigator.of(context).pushNamed(
-      '/phone',
-      arguments: const PhoneStepArgs(isLogin: false),
-    );
+    Navigator.of(context)
+        .pushNamed('/phone', arguments: const PhoneStepArgs(isLogin: false));
   }
 
   @override
@@ -127,6 +122,7 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
       (sum, b) => sum + (b.exemplares?.length ?? 0),
     );
     final tecladoAberto = MediaQuery.viewInsetsOf(context).bottom > 0;
+
     return Scaffold(
       backgroundColor: AppColors.paper100,
       body: SafeArea(
@@ -155,7 +151,6 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
                 ),
               ),
             ),
-           
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) => Column(
@@ -235,11 +230,7 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
         }
 
         final livrosDisponiveis = data
-            .where(
-              (b) => !_lista.any(
-                (selecionado) => selecionado.id == b.id,
-              ),
-            )
+            .where((b) => !_lista.any((selecionado) => selecionado.id == b.id))
             .toList();
 
         if (livrosDisponiveis.isEmpty) {
@@ -250,9 +241,7 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
           margin: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: AppColors.surfaceCard,
-            border: Border.all(
-              color: AppColors.borderHairline,
-            ),
+            border: Border.all(color: AppColors.borderHairline),
             borderRadius: BorderRadius.circular(5),
           ),
           child: ListView.builder(
@@ -266,9 +255,7 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
                 dense: true,
                 title: Text(
                   b.titulo,
-                  style: AppTextStyles.sans(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: AppTextStyles.sans(fontWeight: FontWeight.w600),
                 ),
                 subtitle: Text(
                   b.autor,
@@ -292,52 +279,50 @@ class _NearbyBooksStepScreenState extends State<NearbyBooksStepScreen> {
 
   Widget _buildLista() {
     return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                children: [
-                  Text(
-                    'SUA LISTA',
-                    style: AppTextStyles.mono(
-                      fontSize: 10,
-                      color: AppColors.paperGray500,
-                      letterSpacing: 1.6,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      children: [
+        Text(
+          'SUA LISTA',
+          style: AppTextStyles.mono(
+            fontSize: 10,
+            color: AppColors.paperGray500,
+            letterSpacing: 1.6,
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final book in _lista) ...[
+          Opacity(
+            opacity: book.exemplaresCount == 0 ? 0.6 : 1,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => _abrirDetalhes(book),
+                    child: BookRow(
+                      book: book,
+                      coverWidth: book.exemplaresCount == 0 ? 48 : 72,
+                      metaLine: book.exemplaresCount == 0
+                          ? 'NINGUÉM TEM AINDA — AVISAMOS QUANDO APARECER'
+                          : '${book.exemplaresCount} EXEMPLARES · ${book.frete}',
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  for (final book in _lista) ...[
-                    Opacity(
-                      opacity: book.exemplaresCount == 0 ? 0.6 : 1,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () => _abrirDetalhes(book),
-                              child: BookRow(
-                                book: book,
-                                coverWidth:
-                                    book.exemplaresCount == 0 ? 48 : 72,
-                                metaLine: book.exemplaresCount == 0
-                                    ? 'NINGUÉM TEM AINDA — AVISAMOS QUANDO APARECER'
-                                    : '${book.exemplaresCount} EXEMPLARES · ${book.frete}',
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(
-                              Icons.close,
-                              size: 18,
-                              color: AppColors.paperGray500,
-                            ),
-                            tooltip: 'Remover',
-                            onPressed: () => _remover(book),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (book != _lista.last)
-                      const SizedBox(height: 14),
-                  ],
-                ],
+                ),
+                IconButton(
+                  icon: const Icon(
+                    Icons.close,
+                    size: 18,
+                    color: AppColors.paperGray500,
+                  ),
+                  tooltip: 'Remover',
+                  onPressed: () => _remover(book),
+                ),
+              ],
+            ),
+          ),
+          if (book != _lista.last) const SizedBox(height: 14),
+        ],
+      ],
     );
   }
 }

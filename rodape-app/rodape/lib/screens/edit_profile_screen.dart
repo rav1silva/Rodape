@@ -1,9 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:rodape/services/auth_service.dart';
 import 'package:rodape/services/profile_service.dart';
 
+import '../widgets/rodape_notification.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/rodape_button.dart';
@@ -68,8 +68,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       user.telefone = _telefoneController.text.trim();
       user.cep = _cepController.text.replaceAll(RegExp(r'\D'), '');
 
-      final atualizado =
-          await ProfileService.atualizarDadosPessoais(user);
+      final atualizado = await ProfileService.atualizarDadosPessoais(user);
 
       if (atualizado == null) {
         throw Exception('Não foi possível atualizar o perfil.');
@@ -88,10 +87,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erro ao salvar perfil: $e'),
-        ),
+      RodapeNotification.show(
+        context,
+        'Erro ao salvar perfil: $e',
+        tipo: RodapeNotificationType.erro,
       );
     } finally {
       if (mounted) {
@@ -109,10 +108,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         foregroundColor: AppColors.paper050,
         title: Text(
           'Editar perfil',
-          style: AppTextStyles.display(
-            fontSize: 22,
-            color: AppColors.paper050,
-          ),
+          style: AppTextStyles.display(fontSize: 22, color: AppColors.paper050),
         ),
       ),
       body: Form(
@@ -130,14 +126,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
             const SizedBox(height: 20),
 
-            _campo(
-              label: 'Nome',
-              controller: _nomeController,
-            ),
-            _campo(
-              label: 'Sobrenome',
-              controller: _sobrenomeController,
-            ),
+            _campo(label: 'Nome', controller: _nomeController),
+            _campo(label: 'Sobrenome', controller: _sobrenomeController),
             _campo(
               label: 'Telefone',
               controller: _telefoneController,

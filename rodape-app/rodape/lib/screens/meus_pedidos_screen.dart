@@ -1,9 +1,9 @@
-
 import 'package:flutter/material.dart';
 import 'package:rodape/models/pedido.dart';
 import 'package:rodape/services/auth_service.dart';
 import 'package:rodape/services/pedido_service.dart';
 import 'package:rodape/widgets/book_cover.dart';
+import 'package:rodape/widgets/rodape_notification.dart';
 
 class MeusPedidosScreen extends StatefulWidget {
   const MeusPedidosScreen({super.key});
@@ -41,9 +41,15 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
   void _mensagem(String mensagem) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensagem)),
-    );
+    final texto = mensagem.toLowerCase();
+
+    final tipo = texto.contains('não foi possível') || texto.contains('erro')
+        ? RodapeNotificationType.erro
+        : texto.contains('faça login')
+        ? RodapeNotificationType.aviso
+        : RodapeNotificationType.sucesso;
+
+    RodapeNotification.show(context, mensagem, tipo: tipo);
   }
 
   Future<bool> _confirmar({
@@ -138,11 +144,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
     setState(() => _processando.add(pedido.id));
 
     try {
-      await PedidoService.avancar(
-        pedido,
-        user,
-        PedidoStatus.entregue,
-      );
+      await PedidoService.avancar(pedido, user, PedidoStatus.entregue);
 
       if (!mounted) return;
 
@@ -175,39 +177,32 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
     final cor = pendente
         ? const Color(0xFF9A6B20)
         : caminho
-            ? Colors.blue.shade800
-            : entregue
-                ? Colors.green.shade800
-                : cancelado
-                    ? Colors.red.shade700
-                    : _marrom;
+        ? Colors.blue.shade800
+        : entregue
+        ? Colors.green.shade800
+        : cancelado
+        ? Colors.red.shade700
+        : _marrom;
 
     final fundo = pendente
         ? const Color(0xFFFFF0CE)
         : caminho
-            ? Colors.blue.shade50
-            : entregue
-                ? Colors.green.shade50
-                : cancelado
-                    ? Colors.red.shade50
-                    : const Color(0xFFECE5DB);
+        ? Colors.blue.shade50
+        : entregue
+        ? Colors.green.shade50
+        : cancelado
+        ? Colors.red.shade50
+        : const Color(0xFFECE5DB);
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: fundo,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         pedido.status.valor.replaceAll('_', ' '),
-        style: TextStyle(
-          color: cor,
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-        ),
+        style: TextStyle(color: cor, fontSize: 12, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -222,9 +217,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
           onPressed: carregando ? null : () => _cancelar(pedido),
           icon: const Icon(Icons.cancel_outlined),
           label: const Text('Cancelar pedido'),
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Colors.red.shade700,
-          ),
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
         ),
       );
     }
@@ -233,9 +226,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
       return SizedBox(
         width: double.infinity,
         child: ElevatedButton.icon(
-          onPressed: carregando
-              ? null
-              : () => _confirmarRecebimento(pedido),
+          onPressed: carregando ? null : () => _confirmarRecebimento(pedido),
           icon: const Icon(Icons.check_circle_outline),
           label: const Text('Confirmar recebimento'),
           style: ElevatedButton.styleFrom(
@@ -250,30 +241,21 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
     if (pedido.status == PedidoStatus.aceito) {
       return const Text(
         'O dono aceitou seu pedido. Aguarde o envio.',
-        style: TextStyle(
-          color: Colors.black54,
-          fontSize: 13,
-        ),
+        style: TextStyle(color: Colors.black54, fontSize: 13),
       );
     }
 
     if (pedido.status == PedidoStatus.entregue) {
       return const Text(
         'Livro recebido. Pedido concluído!',
-        style: TextStyle(
-          color: Colors.green,
-          fontWeight: FontWeight.w600,
-        ),
+        style: TextStyle(color: Colors.green, fontWeight: FontWeight.w600),
       );
     }
 
     if (pedido.status == PedidoStatus.cancelado) {
       return const Text(
         'Este pedido foi cancelado.',
-        style: TextStyle(
-          color: Colors.black54,
-          fontSize: 13,
-        ),
+        style: TextStyle(color: Colors.black54, fontSize: 13),
       );
     }
 
@@ -299,22 +281,13 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (livro != null)
-                BookCover(
-                  book: livro,
-                  width: 76,
-                  height: 112,
-                  showStamp: false,
-                )
+                BookCover(book: livro, width: 76, height: 112, showStamp: false)
               else
                 Container(
                   width: 76,
                   height: 112,
                   color: _fundo,
-                  child: const Icon(
-                    Icons.menu_book,
-                    color: _marrom,
-                    size: 35,
-                  ),
+                  child: const Icon(Icons.menu_book, color: _marrom, size: 35),
                 ),
               const SizedBox(width: 15),
               Expanded(
@@ -393,11 +366,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
       physics: const AlwaysScrollableScrollPhysics(),
       children: const [
         SizedBox(height: 110),
-        Icon(
-          Icons.menu_book_outlined,
-          size: 65,
-          color: Color(0xFFB7A58F),
-        ),
+        Icon(Icons.menu_book_outlined, size: 65, color: Color(0xFFB7A58F)),
         SizedBox(height: 18),
         Center(
           child: Text(
@@ -417,11 +386,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
             'Quando solicitar um exemplar, você poderá '
             'acompanhar o pedido por aqui.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.black54,
-              fontSize: 13,
-              height: 1.5,
-            ),
+            style: TextStyle(color: Colors.black54, fontSize: 13, height: 1.5),
           ),
         ),
       ],
@@ -438,10 +403,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
         elevation: 0,
         title: const Text(
           'Meus pedidos',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
       ),
       body: FutureBuilder<List<Pedido>>(

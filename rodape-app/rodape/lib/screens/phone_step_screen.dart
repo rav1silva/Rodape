@@ -1,5 +1,6 @@
-
 import 'dart:async';
+
+import '../widgets/rodape_notification.dart';
 
 import 'package:flutter/material.dart';
 import 'package:rodape/models/onboarding_args.dart';
@@ -71,8 +72,9 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
   bool get _numeroValido =>
       _numeroController.text.replaceAll(RegExp(r'\D'), '').length >= 8;
 
-  bool get _emailValido => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
-      .hasMatch(_emailController.text.trim());
+  bool get _emailValido =>
+      RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+          .hasMatch(_emailController.text.trim());
 
   bool get _senhaValida => _senhaController.text.length >= 6;
 
@@ -128,9 +130,34 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
   void _mensagem(String texto) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(texto)));
+    final mensagem = texto.toLowerCase();
+
+    final erro =
+        mensagem.contains('não foi possível') ||
+        mensagem.contains('incorretos') ||
+        mensagem.contains('erro ao') ||
+        mensagem.contains('expirou') ||
+        mensagem.contains('não conseguimos');
+
+    final aviso =
+        mensagem.contains('sem conexão') ||
+        mensagem.contains('aguarde') ||
+        mensagem.contains('ainda não') ||
+        mensagem.contains('informe') ||
+        mensagem.contains('muitos') ||
+        mensagem.contains('já tem conta') ||
+        mensagem.contains('não encontramos');
+
+    RodapeNotification.show(
+      context,
+      texto,
+      tipo: erro
+          ? RodapeNotificationType.erro
+          : aviso
+          ? RodapeNotificationType.aviso
+          : RodapeNotificationType.sucesso,
+      duracao: erro ? const Duration(seconds: 5) : const Duration(seconds: 3),
+    );
   }
 
   // ---------------------------------------------------------------------
@@ -188,8 +215,7 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
       }
 
       // Só confere com o app em primeiro plano.
-      if (WidgetsBinding.instance.lifecycleState ==
-          AppLifecycleState.resumed) {
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         _checarConfirmacao(silencioso: true);
       }
     });
@@ -303,7 +329,8 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
     try {
       await _verificarPerfil(
         usuario.id,
-        telefoneSalvo: usuario.userMetadata?['telefone']?.toString() ??
+        telefoneSalvo:
+            usuario.userMetadata?['telefone']?.toString() ??
             (_numeroValido ? _telefone : null),
       );
     } catch (e) {
@@ -378,10 +405,7 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
     }
   }
 
-  Future<void> _continuarCadastro(
-    String authUserId, {
-    String? telefone,
-  }) async {
+  Future<void> _continuarCadastro(String authUserId, {String? telefone}) async {
     final telefoneCadastro = telefone ?? _telefone;
 
     ProfileService.registerModel.authUserId = authUserId;
@@ -396,10 +420,7 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
       _pararEspera();
     });
 
-    Navigator.of(context).pushNamed(
-      '/name',
-      arguments: telefoneCadastro,
-    );
+    Navigator.of(context).pushNamed('/name', arguments: telefoneCadastro);
   }
 
   Future<void> _verificarPerfil(
@@ -424,20 +445,14 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
         _pararEspera();
       });
 
-      Navigator.of(context).pushNamedAndRemoveUntil(
-        '/home',
-        (route) => false,
-      );
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
 
       return;
     }
 
     // Recupera o telefone salvo nos metadados do Supabase.
     if (telefoneSalvo != null && telefoneSalvo.trim().isNotEmpty) {
-      await _continuarCadastro(
-        authUserId,
-        telefone: telefoneSalvo,
-      );
+      await _continuarCadastro(authUserId, telefone: telefoneSalvo);
       return;
     }
 
@@ -555,10 +570,7 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
           return;
         }
 
-        await _continuarCadastro(
-          usuario.id,
-          telefone: _telefone,
-        );
+        await _continuarCadastro(usuario.id, telefone: _telefone);
       }
     } catch (e) {
       debugPrint('[AUTH] Erro no e-mail: $e');
@@ -583,8 +595,7 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
         );
       } else if (e is AuthException && e.code == 'weak_password') {
         _mensagem('Escolha uma senha mais forte.');
-      } else if (e is AuthException &&
-          e.code == 'over_email_send_rate_limit') {
+      } else if (e is AuthException && e.code == 'over_email_send_rate_limit') {
         _mensagem(
           'Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.',
         );
@@ -632,9 +643,7 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
               Expanded(
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
-                  child: _emEspera
-                      ? _buildEspera()
-                      : _buildFormulario(),
+                  child: _emEspera ? _buildEspera() : _buildFormulario(),
                 ),
               ),
               _buildRodape(),
@@ -650,9 +659,7 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       decoration: const BoxDecoration(
         color: AppColors.surfaceCard,
-        border: Border(
-          top: BorderSide(color: AppColors.borderHairline),
-        ),
+        border: Border(top: BorderSide(color: AppColors.borderHairline)),
       ),
       child: ListenableBuilder(
         listenable: Net.i,
@@ -666,7 +673,9 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
 
           if (_aguardandoConfirmacao) {
             return RodapeButton(
-              label: _verificandoConfirmacao ? 'Verificando...' : 'Já confirmei',
+              label: _verificandoConfirmacao
+                  ? 'Verificando...'
+                  : 'Já confirmei',
               icon: Icons.mark_email_read_outlined,
               onPressed: (_verificandoConfirmacao || !Net.i.online)
                   ? null
@@ -678,12 +687,11 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
             label: _enviando
                 ? 'Aguarde...'
                 : _aguardandoTelefone
-                    ? 'Continuar cadastro'
-                    : _isLogin
-                        ? 'Entrar com e-mail'
-                        : 'Criar conta com e-mail',
-            onPressed:
-                (_enviando || !Net.i.online) ? null : _entrarComEmail,
+                ? 'Continuar cadastro'
+                : _isLogin
+                ? 'Entrar com e-mail'
+                : 'Criar conta com e-mail',
+            onPressed: (_enviando || !Net.i.online) ? null : _entrarComEmail,
           );
         },
       ),
@@ -731,7 +739,9 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
               ),
               const SizedBox(height: 16),
               Text(
-                confirmado ? 'E-mail confirmado!' : 'Confira sua caixa de entrada',
+                confirmado
+                    ? 'E-mail confirmado!'
+                    : 'Confira sua caixa de entrada',
                 textAlign: TextAlign.center,
                 style: AppTextStyles.display(fontSize: 26),
               ),
@@ -755,13 +765,16 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
                       color: AppColors.ink700,
                     ),
                     children: [
-                      const TextSpan(text: 'Enviamos um link de confirmação para '),
+                      const TextSpan(
+                        text: 'Enviamos um link de confirmação para ',
+                      ),
                       TextSpan(
                         text: _email,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       const TextSpan(
-                        text: '. Abra o link neste celular e você volta para '
+                        text:
+                            '. Abra o link neste celular e você volta para '
                             'cá automaticamente.',
                       ),
                     ],
@@ -778,10 +791,7 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
           Text(
             'Abriu o link em outro aparelho? Toque em "Já confirmei". '
             'Não chegou? Confira o spam e a aba Promoções.',
-            style: AppTextStyles.sans(
-              fontSize: 12,
-              color: AppColors.textMuted,
-            ),
+            style: AppTextStyles.sans(fontSize: 12, color: AppColors.textMuted),
           ),
           const SizedBox(height: 16),
           ListenableBuilder(
@@ -842,8 +852,8 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
             confirmado
                 ? (_isLogin ? 'Entrando' : 'Preparando seu perfil')
                 : aguardandoSozinho
-                    ? 'Aguardando confirmação'
-                    : 'Toque em "Já confirmei" após abrir o link',
+                ? 'Aguardando confirmação'
+                : 'Toque em "Já confirmei" após abrir o link',
             textAlign: TextAlign.center,
             style: AppTextStyles.mono(
               fontSize: 11,
@@ -871,12 +881,9 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
           _aguardandoTelefone
               ? 'Sua autenticação foi concluída. Informe seu telefone para criar seu perfil no Rodapé.'
               : isLogin
-                  ? 'Entre com seu e-mail e senha.'
-                  : 'Crie sua conta para começar a trocar livros com outras pessoas.',
-          style: AppTextStyles.sans(
-            fontSize: 15,
-            color: AppColors.ink700,
-          ),
+              ? 'Entre com seu e-mail e senha.'
+              : 'Crie sua conta para começar a trocar livros com outras pessoas.',
+          style: AppTextStyles.sans(fontSize: 15, color: AppColors.ink700),
         ),
         const SizedBox(height: 20),
 
@@ -977,12 +984,9 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
           _aguardandoTelefone
               ? 'Seu telefone será o identificador principal do seu perfil no Rodapé.'
               : isLogin
-                  ? 'O telefone não é necessário para entrar. Sua conta será localizada pelo vínculo com o Supabase.'
-                  : 'Seu telefone será usado como identificador no Rodapé e para combinar as entregas.',
-          style: AppTextStyles.sans(
-            fontSize: 12,
-            color: AppColors.textMuted,
-          ),
+              ? 'O telefone não é necessário para entrar. Sua conta será localizada pelo vínculo com o Supabase.'
+              : 'Seu telefone será usado como identificador no Rodapé e para combinar as entregas.',
+          style: AppTextStyles.sans(fontSize: 12, color: AppColors.textMuted),
         ),
       ],
     );

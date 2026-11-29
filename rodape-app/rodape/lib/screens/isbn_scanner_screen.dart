@@ -1,10 +1,10 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:rodape/services/auth_service.dart';
 import 'package:rodape/services/exemplar_service.dart';
 import 'package:rodape/services/livro_service.dart';
+import 'package:rodape/widgets/rodape_notification.dart';
 
 class IsbnScannerScreen extends StatefulWidget {
   const IsbnScannerScreen({super.key});
@@ -32,10 +32,10 @@ class _IsbnScannerScreenState extends State<IsbnScannerScreen> {
 
     if (codigo.length != 13 ||
         (!codigo.startsWith('978') && !codigo.startsWith('979'))) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Digite um ISBN-13 válido, com 13 números.'),
-        ),
+      RodapeNotification.show(
+        context,
+        'Digite um ISBN-13 válido, com 13 números.',
+        tipo: RodapeNotificationType.aviso,
       );
       return;
     }
@@ -68,10 +68,10 @@ class _IsbnScannerScreenState extends State<IsbnScannerScreen> {
 
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('"${livro.titulo}" foi adicionado à sua estante.'),
-        ),
+      RodapeNotification.show(
+        context,
+        '"${livro.titulo}" foi adicionado à sua estante.',
+        tipo: RodapeNotificationType.sucesso,
       );
 
       Navigator.of(context).pop(true);
@@ -83,11 +83,11 @@ class _IsbnScannerScreenState extends State<IsbnScannerScreen> {
         _mensagem = 'Não foi possível cadastrar esse livro. Tente novamente.';
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Erro ao cadastrar livro: $e'),
-          duration: const Duration(seconds: 5),
-        ),
+      RodapeNotification.show(
+        context,
+        'Erro ao cadastrar livro: $e',
+        tipo: RodapeNotificationType.erro,
+        duracao: const Duration(seconds: 5),
       );
 
       if (!_desktop) {
@@ -112,8 +112,7 @@ class _IsbnScannerScreenState extends State<IsbnScannerScreen> {
       final normalizado = valor.replaceAll(RegExp(r'\D'), '');
 
       if (normalizado.length == 13 &&
-          (normalizado.startsWith('978') ||
-              normalizado.startsWith('979'))) {
+          (normalizado.startsWith('978') || normalizado.startsWith('979'))) {
         await _cadastrarLivro(normalizado);
         return;
       }
@@ -130,9 +129,7 @@ class _IsbnScannerScreenState extends State<IsbnScannerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Adicionar livro'),
-      ),
+      appBar: AppBar(title: const Text('Adicionar livro')),
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -142,19 +139,16 @@ class _IsbnScannerScreenState extends State<IsbnScannerScreen> {
                   height: 350,
                   child: Stack(
                     children: [
-MobileScanner(
-  controller: _controller,
-  onDetect: _aoDetectar,
-),
+                      MobileScanner(
+                        controller: _controller,
+                        onDetect: _aoDetectar,
+                      ),
                       Center(
                         child: Container(
                           width: 280,
                           height: 150,
                           decoration: BoxDecoration(
-                            border: Border.all(
-                              color: Colors.white,
-                              width: 3,
-                            ),
+                            border: Border.all(color: Colors.white, width: 3),
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
@@ -169,7 +163,6 @@ MobileScanner(
                     ],
                   ),
                 ),
-
               Padding(
                 padding: const EdgeInsets.all(20),
                 child: Column(
@@ -182,20 +175,11 @@ MobileScanner(
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 15),
                     ),
-
                     const SizedBox(height: 12),
-
-                    Text(
-                      _mensagem,
-                      textAlign: TextAlign.center,
-                    ),
-
+                    Text(_mensagem, textAlign: TextAlign.center),
                     const SizedBox(height: 24),
-
                     const Divider(),
-
                     const SizedBox(height: 16),
-
                     const Text(
                       'Não conseguiu escanear?',
                       style: TextStyle(
@@ -204,17 +188,13 @@ MobileScanner(
                       ),
                       textAlign: TextAlign.center,
                     ),
-
                     const SizedBox(height: 8),
-
                     const Text(
                       'Digite manualmente os 13 números do ISBN '
                       'que aparecem no código de barras do livro.',
                       textAlign: TextAlign.center,
                     ),
-
                     const SizedBox(height: 16),
-
                     TextField(
                       controller: _isbnController,
                       enabled: !_processando,
@@ -227,9 +207,7 @@ MobileScanner(
                         counterText: '',
                       ),
                     ),
-
                     const SizedBox(height: 12),
-
                     SizedBox(
                       height: 50,
                       child: ElevatedButton(
@@ -241,9 +219,7 @@ MobileScanner(
                             : const Text('Buscar livro'),
                       ),
                     ),
-
                     const SizedBox(height: 12),
-
                     const Text(
                       'O livro será procurado no catálogo. '
                       'Se não estiver cadastrado, tentaremos buscar '
