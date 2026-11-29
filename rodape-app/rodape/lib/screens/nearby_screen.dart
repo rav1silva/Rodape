@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:rodape/models/exemplar.dart';
 import 'package:rodape/models/exemplar_status.dart';
+import 'package:rodape/models/profile.dart';
 import 'package:rodape/services/exemplar_service.dart';
 import 'package:rodape/services/livro_service.dart';
 import 'package:rodape/services/auth_service.dart';
@@ -10,6 +13,7 @@ import 'package:rodape/services/net_service.dart';
 import 'package:rodape/services/pedido_service.dart';
 import 'package:rodape/services/profile_service.dart';
 import 'package:rodape/services/desejo_service.dart';
+import 'package:rodape/services/cep_service.dart';
 import 'package:rodape/extensions/datetime_extensions.dart';
 
 import '../theme/app_colors.dart';
@@ -34,10 +38,13 @@ class NearbyScreenState extends State<NearbyScreen> {
   // Mantém em cache as consultas das fotos de cada exemplar.
   final Map<String, Future<List<Map<String, dynamic>>>> _fotosFutures = {};
 
-  bool _soMinhaLista = true;
+  bool _soMinhaLista = false;
   bool _ate3Km = false;
   bool _bomOuMelhor = false;
   bool _freteAte25 = false;
+
+  // Quantidade de exemplares cuja distância não pôde ser calculada.
+  int _exemplaresSemDistancia = 0;
 
   @override
   void initState() {
@@ -47,8 +54,121 @@ class NearbyScreenState extends State<NearbyScreen> {
 
   /// Recarrega a lista; se [soMinhaLista] vier, ajusta esse filtro antes.
   void atualizarAoRetornar({bool? soMinhaLista}) {
-    if (soMinhaLista != null) _soMinhaLista = soMinhaLista;
+    if (soMinhaLista != null) {
+      _soMinhaLista = soMinhaLista;
+    }
+
     _atualizarFiltros();
+  }
+
+  /// Verifica se o perfil possui coordenadas válidas.
+  bool _coordenadasValidas(Profile? perfil) {
+    if (perfil == null || perfil.latitude == null || perfil.longitude == null) {
+      return false;
+    }
+
+    return perfil.latitude! >= -90 &&
+        perfil.latitude! <= 90 &&
+        perfil.longitude! >= -180 &&
+        perfil.longitude! <= 180;
+  }
+
+  /// Recupera as coordenadas pelo CEP somente quando o perfil
+  /// ainda não possui coordenadas válidas.
+  ///
+  /// Coordenadas GPS existentes nunca são substituídas.
+  Future<Profile?> _garantirCoordenadas(Profile? perfil) async {
+    if (perfil == null) {
+      return null;
+    }
+
+    if (_coordenadasValidas(perfil)) {
+      return perfil;
+    }
+
+    final cep = perfil.cep.replaceAll(RegExp(r'\D'), '');
+
+    if (cep.length != 8) {
+      return perfil;
+    }
+
+    try {
+      final endereco = await CepService.obterInformacoesCep(cep);
+
+      if (endereco == null) {
+        return perfil;
+      }
+
+      final latitude = double.tryParse(
+        endereco.location.coordinates.latitude ?? '',
+      );
+
+      final longitude = double.tryParse(
+        endereco.location.coordinates.longitude ?? '',
+      );
+
+      if (latitude == null ||
+          longitude == null ||
+          latitude < -90 ||
+          latitude > 90 ||
+          longitude < -180 ||
+          longitude > 180) {
+        return perfil;
+      }
+
+      // Só preenche coordenadas que estavam ausentes ou inválidas.
+      perfil.latitude = latitude;
+      perfil.longitude = longitude;
+      perfil.localizacaoOrigem = 'cep';
+
+      if (perfil.id != null) {
+        try {
+          final atualizado = await ProfileService.atualizarLocalizacao(perfil);
+
+          return atualizado;
+        } catch (erro) {
+          debugPrint(
+            '[LOCALIZAÇÃO] Não foi possível salvar as coordenadas: $erro',
+          );
+        }
+      }
+
+      return perfil;
+    } catch (erro) {
+      debugPrint('[LOCALIZAÇÃO] Falha ao consultar CEP: $erro');
+      return perfil;
+    }
+  }
+
+  /// Calcula a distância em linha reta entre dois perfis.
+  double? _calcularDistancia(Profile? origem, Profile? destino) {
+    if (!_coordenadasValidas(origem) || !_coordenadasValidas(destino)) {
+      return null;
+    }
+
+    const raioTerraKm = 6371.0;
+
+    final lat1 = origem!.latitude! * math.pi / 180;
+    final lat2 = destino!.latitude! * math.pi / 180;
+
+    final diferencaLat = (destino.latitude! - origem.latitude!) * math.pi / 180;
+
+    final diferencaLon =
+        (destino.longitude! - origem.longitude!) * math.pi / 180;
+
+    final a =
+        math.pow(math.sin(diferencaLat / 2), 2) +
+        math.cos(lat1) *
+            math.cos(lat2) *
+            math.pow(math.sin(diferencaLon / 2), 2);
+
+    // Evita pequenos erros de precisão que poderiam deixar
+    // o valor fora do intervalo esperado.
+    final aLimitado = a.clamp(0.0, 1.0);
+
+    final c = 2 * math.atan2(math.sqrt(aLimitado), math.sqrt(1 - aLimitado));
+
+    return raioTerraKm * c;
   }
 
   Future<List<Exemplar>> _obterExemplares() async {
@@ -58,6 +178,13 @@ class NearbyScreenState extends State<NearbyScreen> {
       freteMaximo: _freteAte25 ? user?.freteMaximo : null,
     );
 
+    // Garante que o perfil de quem consulta tenha coordenadas.
+    final usuarioComCoordenadas = await _garantirCoordenadas(user);
+
+    if (usuarioComCoordenadas != null && user != null && user.id != null) {
+      AuthService.loggedUser = usuarioComCoordenadas;
+    }
+
     final desejos = user != null ? await DesejoService.obterDesejos(user) : [];
 
     final livrosDesejados = desejos.map((d) => d.livroId).toSet();
@@ -66,18 +193,46 @@ class NearbyScreenState extends State<NearbyScreen> {
       return e.status == ExemplarStatus.disponivel && e.donoId != user?.id;
     }).toList();
 
+    // Filtro de livros desejados.
     if (_soMinhaLista) {
       exemplares = exemplares
           .where((e) => livrosDesejados.contains(e.livroId))
           .toList();
     }
 
+    // Recupera os proprietários e calcula a distância de cada exemplar.
+    // O perfil de cada proprietário é consultado apenas uma vez
+    // durante esta atualização da lista.
+    final donosPorId = <String, Profile?>{};
+
+    for (final exemplar in exemplares) {
+      if (!donosPorId.containsKey(exemplar.donoId)) {
+        var dono = await ProfileService.obterUsuarioPorId(exemplar.donoId);
+
+        dono = await _garantirCoordenadas(dono);
+
+        donosPorId[exemplar.donoId] = dono;
+      }
+
+      final dono = donosPorId[exemplar.donoId];
+
+      exemplar.distancia = _calcularDistancia(usuarioComCoordenadas, dono);
+    }
+
+    // Conta os exemplares cuja distância não está disponível.
+    _exemplaresSemDistancia = exemplares
+        .where((e) => e.distancia == null)
+        .length;
+
+    // O filtro de 3 km usa a distância calculada em memória,
+    // e não a coluna distancia da tabela exemplares.
     if (_ate3Km) {
       exemplares = exemplares
           .where((e) => e.distancia != null && e.distancia! <= 3)
           .toList();
     }
 
+    // Filtro de conservação.
     if (_bomOuMelhor) {
       exemplares = exemplares.where((e) {
         final estado = e.estadoDeConservacao.toLowerCase();
@@ -88,19 +243,15 @@ class NearbyScreenState extends State<NearbyScreen> {
       }).toList();
     }
 
+    // Carrega os livros e os nomes dos proprietários.
     _nomesDonos.clear();
-    final nomesPorDono = <String, String>{};
 
     for (final exemplar in exemplares) {
       exemplar.livro = await LivroService.obterById(exemplar.livroId);
 
-      if (!nomesPorDono.containsKey(exemplar.donoId)) {
-        final dono = await ProfileService.obterUsuarioPorId(exemplar.donoId);
-        nomesPorDono[exemplar.donoId] =
-            dono?.nome ?? 'Proprietário não identificado';
-      }
+      final dono = donosPorId[exemplar.donoId];
 
-      _nomesDonos[exemplar.id] = nomesPorDono[exemplar.donoId]!;
+      _nomesDonos[exemplar.id] = dono?.nome ?? 'Proprietário não identificado';
     }
 
     return exemplares;
@@ -741,7 +892,7 @@ class NearbyScreenState extends State<NearbyScreen> {
         _nomesDonos[exemplar.id] ?? 'Proprietário não identificado';
 
     final distancia = exemplar.distancia != null
-        ? '${exemplar.distancia} km'
+        ? '${exemplar.distancia!.toStringAsFixed(1).replaceAll('.', ',')} km'
         : 'Distância indisponível';
 
     final frete = exemplar.frete != null
@@ -850,12 +1001,18 @@ class NearbyScreenState extends State<NearbyScreen> {
                   final data = snapshot.data ?? [];
 
                   if (data.isEmpty) {
-                    return const Center(
+                    return Center(
                       child: Padding(
-                        padding: EdgeInsets.all(20),
+                        padding: const EdgeInsets.all(20),
                         child: Text(
-                          'Nenhum exemplar encontrado.\n'
-                          'Tente desativar alguns filtros.',
+                          _ate3Km && _exemplaresSemDistancia > 0
+                              ? 'Nenhum exemplar com distância confirmada '
+                                    'de até 3 km foi encontrado.\n\n'
+                                    '$_exemplaresSemDistancia exemplares não '
+                                    'puderam ser verificados porque faltam '
+                                    'coordenadas de localização.'
+                              : 'Nenhum exemplar encontrado.\n'
+                                    'Tente desativar alguns filtros.',
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -865,6 +1022,19 @@ class NearbyScreenState extends State<NearbyScreen> {
                   return ListView(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
                     children: [
+                      if (_ate3Km && _exemplaresSemDistancia > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Text(
+                            '$_exemplaresSemDistancia exemplares não puderam '
+                            'ser verificados porque seus proprietários não '
+                            'têm localização disponível.',
+                            style: const TextStyle(
+                              color: AppColors.paperGray600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
                       for (final exemplar in data) ...[
                         if (exemplar.livro != null) _construirLivro(exemplar),
                         const SizedBox(height: 16),
