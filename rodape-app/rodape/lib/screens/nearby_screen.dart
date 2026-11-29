@@ -28,7 +28,11 @@ class NearbyScreen extends StatefulWidget {
 
 class NearbyScreenState extends State<NearbyScreen> {
   late Future<List<Exemplar>> _obterExemplaresFuture;
+
   final Map<String, String> _nomesDonos = {};
+
+  // Mantém em cache as consultas das fotos de cada exemplar.
+  final Map<String, Future<List<Map<String, dynamic>>>> _fotosFutures = {};
 
   bool _soMinhaLista = true;
   bool _ate3Km = false;
@@ -90,7 +94,6 @@ class NearbyScreenState extends State<NearbyScreen> {
     for (final exemplar in exemplares) {
       exemplar.livro = await LivroService.obterById(exemplar.livroId);
 
-      // Cada exemplar pertence a um usuário específico.
       if (!nomesPorDono.containsKey(exemplar.donoId)) {
         final dono = await ProfileService.obterUsuarioPorId(exemplar.donoId);
         nomesPorDono[exemplar.donoId] =
@@ -103,10 +106,232 @@ class NearbyScreenState extends State<NearbyScreen> {
     return exemplares;
   }
 
+  Future<List<Map<String, dynamic>>> _obterFotos(String exemplarId) {
+    return _fotosFutures.putIfAbsent(
+      exemplarId,
+      () => ExemplarService.obterFotosExemplar(exemplarId),
+    );
+  }
+
   void _atualizarFiltros() {
     setState(() {
       _obterExemplaresFuture = _obterExemplares();
     });
+  }
+
+  Future<void> _mostrarGaleria(
+    List<Map<String, dynamic>> fotos,
+    int indiceInicial,
+  ) async {
+    if (fotos.isEmpty) return;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: AppColors.ink900,
+          insetPadding: const EdgeInsets.all(12),
+          child: SizedBox(
+            height: MediaQuery.of(dialogContext).size.height * 0.75,
+            width: double.infinity,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Fotos deste exemplar',
+                          style: TextStyle(
+                            color: AppColors.paper050,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        icon: const Icon(
+                          Icons.close,
+                          color: AppColors.paper050,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: PageView.builder(
+                    controller: PageController(initialPage: indiceInicial),
+                    itemCount: fotos.length,
+                    itemBuilder: (context, index) {
+                      final url = fotos[index]['url']?.toString() ?? '';
+
+                      return Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: InteractiveViewer(
+                          minScale: 0.8,
+                          maxScale: 4,
+                          child: Image.network(
+                            url,
+                            fit: BoxFit.contain,
+                            width: double.infinity,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Center(
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  color: Colors.white70,
+                                  size: 48,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    '${indiceInicial + 1} de ${fotos.length} fotos',
+                    style: const TextStyle(
+                      color: AppColors.paper100,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _construirFotos(Exemplar exemplar) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _obterFotos(exemplar.id),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'Não foi possível carregar as fotos deste exemplar.',
+              style: TextStyle(color: AppColors.paperGray600, fontSize: 12),
+            ),
+          );
+        }
+
+        final fotos = (snapshot.data ?? []).where((foto) {
+          final url = foto['url']?.toString() ?? '';
+          return url.isNotEmpty;
+        }).toList();
+
+        if (fotos.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.photo_camera_outlined,
+                  size: 16,
+                  color: AppColors.paperGray600,
+                ),
+                SizedBox(width: 6),
+                Text(
+                  'Este exemplar ainda não possui fotos reais.',
+                  style: TextStyle(color: AppColors.paperGray600, fontSize: 12),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Divider(color: AppColors.paper300, height: 20),
+            Row(
+              children: [
+                const Icon(
+                  Icons.photo_library_outlined,
+                  color: AppColors.spineTeal,
+                  size: 18,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  'Fotos reais deste exemplar (${fotos.length})',
+                  style: const TextStyle(
+                    color: AppColors.ink800,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 92,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: fotos.length,
+                separatorBuilder: (context, index) => const SizedBox(width: 9),
+                itemBuilder: (context, index) {
+                  final url = fotos[index]['url'].toString();
+
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => _mostrarGaleria(fotos, index),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        width: 88,
+                        decoration: BoxDecoration(
+                          color: AppColors.paper200,
+                          border: Border.all(color: AppColors.paper300),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return const Icon(
+                              Icons.broken_image_outlined,
+                              color: AppColors.paperGray600,
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Toque em uma foto para ampliar.',
+                style: TextStyle(color: AppColors.paperGray600, fontSize: 11),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _resgatar(Exemplar e) async {
@@ -458,23 +683,29 @@ class NearbyScreenState extends State<NearbyScreen> {
           BoxShadow(color: AppColors.shadowStamped, offset: Offset(2, 2)),
         ],
       ),
-      child: BookRow(
-        book: livro,
-        coverWidth: 112,
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        subtitle:
-            'Dono: $nomeDono\n${livro.autor}\nEstado: ${exemplar.estadoDeConservacao}',
-        metaLine: '$distancia\n${exemplar.creditos} CRÉDITO + R\$ $frete',
-        footer: ListenableBuilder(
-          listenable: Net.i,
-          builder: (context, _) => RodapeButton(
-            label: 'Resgatar com crédito',
-            icon: Icons.paid_outlined,
-            size: RodapeButtonSize.sm,
-            variant: RodapeButtonVariant.accent,
-            onPressed: Net.i.online ? () => _resgatar(exemplar) : null,
+        children: [
+          BookRow(
+            book: livro,
+            coverWidth: 112,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            subtitle:
+                'Dono: $nomeDono\n${livro.autor}\nEstado: ${exemplar.estadoDeConservacao}',
+            metaLine: '$distancia\n${exemplar.creditos} CRÉDITO + R\$ $frete',
+            footer: ListenableBuilder(
+              listenable: Net.i,
+              builder: (context, _) => RodapeButton(
+                label: 'Resgatar com crédito',
+                icon: Icons.paid_outlined,
+                size: RodapeButtonSize.sm,
+                variant: RodapeButtonVariant.accent,
+                onPressed: Net.i.online ? () => _resgatar(exemplar) : null,
+              ),
+            ),
           ),
-        ),
+          _construirFotos(exemplar),
+        ],
       ),
     );
   }
