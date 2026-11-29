@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:rodape/models/desejo.dart';
-import 'package:rodape/models/livro.dart';
 import 'package:rodape/models/exemplar.dart';
 import 'package:rodape/models/exemplar_status.dart';
+import 'package:rodape/models/livro.dart';
+import 'package:rodape/models/profile.dart';
 import 'package:rodape/services/auth_service.dart';
 import 'package:rodape/services/desejo_service.dart';
-import 'package:rodape/services/livro_service.dart';
 import 'package:rodape/services/exemplar_service.dart';
+import 'package:rodape/services/livro_service.dart';
 import 'package:rodape/services/pedido_service.dart';
 import 'package:rodape/services/profile_service.dart';
 
@@ -20,7 +21,6 @@ import '../widgets/book_row.dart';
 import '../widgets/rodape_button.dart';
 import '../widgets/rodape_header.dart';
 import '../widgets/rodape_text_field.dart';
-import '../widgets/rodape_notification.dart';
 
 class WishlistScreen extends StatefulWidget {
   const WishlistScreen({super.key});
@@ -67,9 +67,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
             _debounceRealtime?.cancel();
 
             _debounceRealtime = Timer(const Duration(milliseconds: 700), () {
-              if (mounted) {
-                _carregar();
-              }
+              if (mounted) _carregar();
             });
           },
         )
@@ -79,7 +77,6 @@ class _WishlistScreenState extends State<WishlistScreen> {
   @override
   void dispose() {
     DesejoService.versao.removeListener(_carregar);
-
     _debounceRealtime?.cancel();
 
     if (_canalExemplares != null) {
@@ -107,16 +104,15 @@ class _WishlistScreenState extends State<WishlistScreen> {
             ? <Desejo>[]
             : await DesejoService.obterDesejos(user);
 
-        for (final d in desejos) {
-          d.livro = await LivroService.obterById(d.livroId);
+        for (final desejo in desejos) {
+          desejo.livro = await LivroService.obterById(desejo.livroId);
 
-          if (d.livro != null) {
+          if (desejo.livro != null) {
             final exemplares = await ExemplarService.obterExemplaresLivro(
-              d.livro!,
+              desejo.livro!,
             );
 
-            // Não considera exemplares pertencentes ao próprio usuário.
-            d.livro!.exemplares = exemplares
+            desejo.livro!.exemplares = exemplares
                 .where((e) => e.donoId != user?.id)
                 .toList();
           }
@@ -128,174 +124,6 @@ class _WishlistScreenState extends State<WishlistScreen> {
       } while (_carregarNovamente && mounted);
     } finally {
       _carregando = false;
-    }
-  }
-
-  Future<void> _resgatar(Livro livro) async {
-    final user = AuthService.loggedUser;
-
-    if (user == null || user.id == null) {
-      return;
-    }
-
-    // Verifica novamente o proprietário e o status do exemplar.
-    final disponiveis = (livro.exemplares ?? [])
-        .where(
-          (e) => e.status == ExemplarStatus.disponivel && e.donoId != user.id,
-        )
-        .toList();
-
-    if (disponiveis.isEmpty) {
-      RodapeNotification.show(
-        context,
-        'Nenhum exemplar disponível no momento.',
-        tipo: RodapeNotificationType.aviso,
-      );
-      return;
-    }
-
-    final Exemplar exemplar = disponiveis.first;
-
-    if (user.saldoCredito < exemplar.creditos) {
-      RodapeNotification.show(
-        context,
-        'Saldo de créditos insuficiente.',
-        tipo: RodapeNotificationType.aviso,
-      );
-      return;
-    }
-
-    final frete = (exemplar.frete ?? 0).toStringAsFixed(2).replaceAll('.', ',');
-
-    final confirmar = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.paper050,
-        surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: AppColors.paper300, width: 1),
-        ),
-        title: const Text(
-          'Confirmar resgate?',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: AppColors.ink900,
-            fontSize: 21,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              livro.titulo,
-              style: const TextStyle(
-                color: AppColors.ink900,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Divider(color: AppColors.paper300),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                const Icon(Icons.toll_rounded, color: AppColors.spineMustard),
-                const SizedBox(width: 10),
-                const Expanded(child: Text('Créditos')),
-                Text(
-                  '${exemplar.creditos}',
-                  style: const TextStyle(
-                    color: AppColors.wood800,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Icon(
-                  Icons.local_shipping_outlined,
-                  color: AppColors.spineTeal,
-                ),
-                const SizedBox(width: 10),
-                const Expanded(child: Text('Frete')),
-                Text(
-                  'R\$ $frete',
-                  style: const TextStyle(
-                    color: AppColors.ink900,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Ao confirmar, os créditos serão reservados para este pedido.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.paperGray600, fontSize: 12),
-            ),
-          ],
-        ),
-        actions: [
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancelar'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.wood700,
-                    foregroundColor: AppColors.paper050,
-                  ),
-                  child: const Text('Confirmar'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-
-    if (confirmar != true) return;
-
-    try {
-      await PedidoService.criar(exemplar, user);
-
-      final atualizado = await ProfileService.obterUsuarioPorId(user.id!);
-
-      if (atualizado != null) {
-        AuthService.loggedUser = atualizado;
-      }
-
-      if (!mounted) return;
-
-      RodapeNotification.show(
-        context,
-        'Pedido realizado com sucesso!',
-        tipo: RodapeNotificationType.sucesso,
-      );
-
-      await _carregar();
-    } catch (e) {
-      if (!mounted) return;
-
-      RodapeNotification.show(
-        context,
-        'Não foi possível realizar o resgate: $e',
-        tipo: RodapeNotificationType.erro,
-        duracao: const Duration(seconds: 5),
-      );
     }
   }
 
@@ -314,11 +142,24 @@ class _WishlistScreenState extends State<WishlistScreen> {
     DesejoService.reordenar(user, nova);
   }
 
-  void _remover(Desejo d) {
+  void _remover(Desejo desejo) {
     final user = AuthService.loggedUser;
 
     if (user != null) {
-      DesejoService.remover(user, d);
+      DesejoService.remover(user, desejo);
+    }
+  }
+
+  Future<void> _abrirExemplares(Livro livro) async {
+    final resultado = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.paper100,
+      builder: (_) => _EscolherExemplarSheet(livro: livro),
+    );
+
+    if (resultado == true && mounted) {
+      await _carregar();
     }
   }
 
@@ -396,20 +237,20 @@ class _WishlistScreenState extends State<WishlistScreen> {
                       itemCount: itens.length,
                       onReorderItem: _reordenar,
                       itemBuilder: (context, i) {
-                        final d = itens[i];
+                        final desejo = itens[i];
 
                         return Padding(
-                          key: ValueKey(d.id),
+                          key: ValueKey(desejo.id),
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Row(
                             children: [
                               Expanded(
                                 child: _WishlistTile(
                                   index: i + 1,
-                                  book: d.livro,
-                                  onResgatar: d.livro == null
+                                  book: desejo.livro,
+                                  onTap: desejo.livro == null
                                       ? null
-                                      : () => _resgatar(d.livro!),
+                                      : () => _abrirExemplares(desejo.livro!),
                                 ),
                               ),
                               IconButton(
@@ -419,7 +260,7 @@ class _WishlistScreenState extends State<WishlistScreen> {
                                   color: AppColors.paperGray500,
                                 ),
                                 tooltip: 'Remover',
-                                onPressed: () => _remover(d),
+                                onPressed: () => _remover(desejo),
                               ),
                             ],
                           ),
@@ -474,7 +315,6 @@ class _BuscaLivroSheetState extends State<_BuscaLivroSheet> {
   Widget build(BuildContext context) {
     final teclado = MediaQuery.viewInsetsOf(context).bottom;
     final alturaDisponivel = MediaQuery.sizeOf(context).height - teclado;
-
     final alturaSheet = (alturaDisponivel - 32).clamp(0.0, 420.0).toDouble();
 
     return Padding(
@@ -497,19 +337,23 @@ class _BuscaLivroSheetState extends State<_BuscaLivroSheet> {
                 builder: (context, snapshot) {
                   final livros = snapshot.data ?? [];
 
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
                   return ListView(
                     children: [
-                      for (final l in livros)
+                      for (final livro in livros)
                         ListTile(
                           dense: true,
                           title: Text(
-                            l.titulo,
+                            livro.titulo,
                             style: AppTextStyles.sans(
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           subtitle: Text(
-                            l.autor,
+                            livro.autor,
                             style: AppTextStyles.sans(
                               fontSize: 12,
                               color: AppColors.textMuted,
@@ -519,7 +363,7 @@ class _BuscaLivroSheetState extends State<_BuscaLivroSheet> {
                             Icons.add_circle_outline,
                             color: AppColors.spineTeal,
                           ),
-                          onTap: () => Navigator.of(context).pop(l),
+                          onTap: () => Navigator.of(context).pop(livro),
                         ),
                     ],
                   );
@@ -537,16 +381,16 @@ class _WishlistTile extends StatelessWidget {
   const _WishlistTile({
     required this.index,
     required this.book,
-    required this.onResgatar,
+    required this.onTap,
   });
 
   final int index;
   final Livro? book;
-  final VoidCallback? onResgatar;
+  final VoidCallback? onTap;
 
   int get _exemplaresDisponiveis =>
       book?.exemplares
-          ?.where((exemplar) => exemplar.status == ExemplarStatus.disponivel)
+          ?.where((e) => e.status == ExemplarStatus.disponivel)
           .length ??
       0;
 
@@ -554,9 +398,7 @@ class _WishlistTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (book == null) {
-      return const SizedBox.shrink();
-    }
+    if (book == null) return const SizedBox.shrink();
 
     final leading = ReorderableDragStartListener(
       index: index - 1,
@@ -586,41 +428,405 @@ class _WishlistTile extends StatelessWidget {
           leading: leading,
           metaLine: _semExemplar
               ? 'NENHUM EXEMPLAR — AVISAMOS QUANDO APARECER'
-              : '$_exemplaresDisponiveis EXEMPLARES DISPONÍVEIS · ${book!.distancia} · 1 CRÉDITO + ${book!.frete}',
-          footer: _semExemplar
-              ? null
-              : RodapeButton(
-                  label: 'Resgatar com crédito',
-                  size: RodapeButtonSize.sm,
-                  variant: index == 1
-                      ? RodapeButtonVariant.accent
-                      : RodapeButtonVariant.quiet,
-                  onPressed: onResgatar,
-                ),
+              : '$_exemplaresDisponiveis EXEMPLARES DISPONÍVEIS · TOQUE PARA VER',
         );
       },
     );
 
-    if (!_semExemplar) {
-      return index == 1
-          ? Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceCard,
-                border: Border.all(color: AppColors.wood800),
-                borderRadius: BorderRadius.circular(5),
-                boxShadow: const [
-                  BoxShadow(
-                    color: AppColors.shadowStamped,
-                    offset: Offset(2, 2),
+    final conteudo = Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        border: Border.all(
+          color: index == 1 ? AppColors.wood800 : AppColors.borderHairline,
+        ),
+        borderRadius: BorderRadius.circular(5),
+        boxShadow: index == 1
+            ? const [
+                BoxShadow(color: AppColors.shadowStamped, offset: Offset(2, 2)),
+              ]
+            : null,
+      ),
+      child: tile,
+    );
+
+    if (_semExemplar) {
+      return Opacity(opacity: 0.55, child: conteudo);
+    }
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(5),
+      child: conteudo,
+    );
+  }
+}
+
+class _ExemplarComDono {
+  const _ExemplarComDono({required this.exemplar, required this.dono});
+
+  final Exemplar exemplar;
+  final Profile? dono;
+}
+
+class _EscolherExemplarSheet extends StatefulWidget {
+  const _EscolherExemplarSheet({required this.livro});
+
+  final Livro livro;
+
+  @override
+  State<_EscolherExemplarSheet> createState() => _EscolherExemplarSheetState();
+}
+
+class _EscolherExemplarSheetState extends State<_EscolherExemplarSheet> {
+  late Future<List<_ExemplarComDono>> _future;
+  bool _resgatando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _carregarExemplares();
+  }
+
+  Future<List<_ExemplarComDono>> _carregarExemplares() async {
+    final user = AuthService.loggedUser;
+    if (user?.id == null) return [];
+
+    final todos = await ExemplarService.obterExemplaresLivro(widget.livro);
+
+    final disponiveis = todos
+        .where(
+          (e) => e.status == ExemplarStatus.disponivel && e.donoId != user!.id,
+        )
+        .toList();
+
+    final resultado = <_ExemplarComDono>[];
+
+    for (final exemplar in disponiveis) {
+      final dono = await ProfileService.obterUsuarioPorId(exemplar.donoId);
+
+      resultado.add(_ExemplarComDono(exemplar: exemplar, dono: dono));
+    }
+
+    resultado.sort((a, b) {
+      final distanciaA = a.exemplar.distancia ?? double.infinity;
+      final distanciaB = b.exemplar.distancia ?? double.infinity;
+      return distanciaA.compareTo(distanciaB);
+    });
+
+    return resultado;
+  }
+
+  Future<void> _resgatar(Exemplar exemplar) async {
+    if (_resgatando) return;
+
+    final user = AuthService.loggedUser;
+
+    if (user == null || user.id == null) {
+      _mensagem('Não foi possível identificar sua conta.');
+      return;
+    }
+
+    if (user.saldoCredito < exemplar.creditos) {
+      _mensagem('Você não tem créditos suficientes para este exemplar.');
+      return;
+    }
+
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.paper100,
+        title: Text(
+          'Confirmar resgate',
+          style: AppTextStyles.display(fontSize: 21),
+        ),
+        content: Text(
+          'Deseja resgatar esta cópia de "${widget.livro.titulo}" por '
+          '${exemplar.creditos} crédito(s)?',
+          style: AppTextStyles.sans(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmado != true || !mounted) return;
+
+    setState(() => _resgatando = true);
+
+    try {
+      await PedidoService.criar(exemplar, user);
+
+      try {
+        final perfilAtualizado = await ProfileService.obterUsuarioPorId(
+          user.id!,
+        );
+
+        if (perfilAtualizado != null) {
+          user.saldoCredito = perfilAtualizado.saldoCredito;
+        }
+      } catch (_) {
+        // O pedido já foi criado; a atualização visual do saldo
+        // poderá acontecer quando o perfil for carregado novamente.
+      }
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pedido criado com sucesso!')),
+      );
+
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        _mensagem('Não foi possível criar o pedido: $e');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _resgatando = false);
+      }
+    }
+  }
+
+  void _mensagem(String texto) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+  }
+
+  String _formatarDistancia(double? distancia) {
+    if (distancia == null) return 'Distância indisponível';
+    return '${distancia.toStringAsFixed(1)} km';
+  }
+
+  String _formatarFrete(double? frete) {
+    if (frete == null) return 'Frete a combinar';
+    return 'R\$ ${frete.toStringAsFixed(2).replaceAll('.', ',')}';
+  }
+
+  Future<void> _mostrarFotos(Exemplar exemplar) async {
+    try {
+      final fotos = await ExemplarService.obterFotosExemplar(exemplar.id);
+      final urls = fotos
+          .map((foto) => foto['url']?.toString() ?? '')
+          .where((url) => url.isNotEmpty)
+          .toList();
+
+      if (!mounted) return;
+
+      if (urls.isEmpty) {
+        _mensagem('Este exemplar não tem fotos.');
+        return;
+      }
+
+      await showDialog<void>(
+        context: context,
+        builder: (context) => Dialog(
+          backgroundColor: AppColors.paper100,
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.65,
+            child: PageView(
+              children: [
+                for (final url in urls)
+                  InteractiveViewer(
+                    child: Image.network(
+                      url,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Center(
+                        child: Text('Não foi possível carregar a foto.'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) _mensagem('Não foi possível carregar as fotos.');
+    }
+  }
+
+  Widget _construirExemplar(_ExemplarComDono item) {
+    final exemplar = item.exemplar;
+    final dono = item.dono;
+    final nomeDono = dono == null
+        ? 'Proprietário'
+        : '${dono.nome} ${dono.sobrenome}'.trim();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        border: Border.all(color: AppColors.borderHairline),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.person_outline,
+                size: 17,
+                color: AppColors.spineTeal,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  nomeDono.isEmpty ? 'Proprietário' : nomeDono,
+                  style: AppTextStyles.sans(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _linhaInfo('CONSERVAÇÃO', exemplar.estadoDeConservacao),
+          _linhaInfo('DISTÂNCIA', _formatarDistancia(exemplar.distancia)),
+          _linhaInfo('FRETE ESTIMADO', _formatarFrete(exemplar.frete)),
+          _linhaInfo('CRÉDITOS', '${exemplar.creditos}'),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _mostrarFotos(exemplar),
+              icon: const Icon(Icons.photo_library_outlined, size: 17),
+              label: const Text('Ver fotos'),
+            ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            width: double.infinity,
+            child: RodapeButton(
+              label: 'Escolher esta cópia',
+              icon: Icons.check_circle_outline,
+              onPressed: _resgatando ? null : () => _resgatar(exemplar),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _linhaInfo(String titulo, String valor) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 125,
+            child: Text(
+              titulo,
+              style: AppTextStyles.mono(
+                fontSize: 9,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ),
+          Expanded(child: Text(valor, style: AppTextStyles.sans(fontSize: 12))),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final teclado = MediaQuery.viewInsetsOf(context).bottom;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + teclado),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.78,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Escolha um exemplar',
+                      style: AppTextStyles.display(fontSize: 22),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
                   ),
                 ],
               ),
-              child: tile,
-            )
-          : tile;
-    }
+              Text(
+                widget.livro.titulo,
+                style: AppTextStyles.sans(
+                  fontSize: 13,
+                  color: AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: FutureBuilder<List<_ExemplarComDono>>(
+                  future: _future,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
 
-    return Opacity(opacity: 0.55, child: tile);
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          'Não foi possível carregar os exemplares.\n${snapshot.error}',
+                          textAlign: TextAlign.center,
+                        ),
+                      );
+                    }
+
+                    final exemplares = snapshot.data ?? [];
+
+                    if (exemplares.isEmpty) {
+                      return const Center(
+                        child: Text(
+                          'Nenhum exemplar disponível no momento.',
+                          textAlign: TextAlign.center,
+                        ),
+                      );
+                    }
+
+                    return ListView(
+                      children: [
+                        Text(
+                          '${exemplares.length} cópias disponíveis',
+                          style: AppTextStyles.mono(
+                            fontSize: 11,
+                            color: AppColors.spineTeal,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        for (final item in exemplares) _construirExemplar(item),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              if (_resgatando)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: LinearProgressIndicator(),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
