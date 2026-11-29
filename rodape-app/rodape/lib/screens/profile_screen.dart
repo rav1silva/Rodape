@@ -18,7 +18,6 @@ import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../widgets/dashed_divider.dart';
 import '../widgets/field_row.dart';
-
 import '../widgets/section_label.dart';
 import '../widgets/stat_indicator.dart';
 
@@ -35,6 +34,8 @@ class ProfileScreenState extends State<ProfileScreen> {
 
   /// `null` enquanto carrega.
   ({int entregues, int recebidos})? _trocas;
+
+  bool _salvandoModalidades = false;
 
   @override
   void initState() {
@@ -199,6 +200,52 @@ class ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Future<void> _atualizarModalidadesEntrega({
+    bool? aceitaUber,
+    bool? aceitaTransportadora,
+  }) async {
+    final user = AuthService.loggedUser;
+
+    if (user == null || _salvandoModalidades) return;
+
+    setState(() => _salvandoModalidades = true);
+
+    try {
+      final atualizado = await ProfileService.atualizarModalidadesEntrega(
+        user,
+        aceitaUber: aceitaUber ?? user.aceitaUber,
+        aceitaTransportadora: aceitaTransportadora ?? user.aceitaTransportadora,
+      );
+
+      if (atualizado == null) {
+        throw Exception('Não foi possível atualizar as modalidades.');
+      }
+
+      AuthService.loggedUser = atualizado;
+
+      if (!mounted) return;
+
+      RodapeNotification.show(
+        context,
+        'Modalidades de entrega atualizadas!',
+        tipo: RodapeNotificationType.sucesso,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      RodapeNotification.show(
+        context,
+        'Erro ao atualizar modalidades: $e',
+        tipo: RodapeNotificationType.erro,
+        duracao: const Duration(seconds: 5),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _salvandoModalidades = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
@@ -215,7 +262,6 @@ class ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               children: [
                 _ProfileHeader(onEdit: _editarPerfil),
-
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
@@ -424,6 +470,74 @@ class ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ),
                             ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 22),
+
+                      const SectionLabel(label: 'Modalidades de entrega'),
+
+                      const SizedBox(height: 8),
+
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceSunken,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        child: Column(
+                          children: [
+                            SwitchListTile(
+                              value: user.aceitaUber,
+                              onChanged: _salvandoModalidades
+                                  ? null
+                                  : (valor) {
+                                      _atualizarModalidadesEntrega(
+                                        aceitaUber: valor,
+                                      );
+                                    },
+                              activeThumbColor: AppColors.wood600,
+                              title: const Text(
+                                'Uber / Uber Flash',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: const Text(
+                                'Aceitar entregas por serviços da Uber.',
+                              ),
+                              secondary: const Icon(
+                                Icons.delivery_dining_outlined,
+                              ),
+                            ),
+
+                            const Divider(height: 1),
+
+                            SwitchListTile(
+                              value: user.aceitaTransportadora,
+                              onChanged: _salvandoModalidades
+                                  ? null
+                                  : (valor) {
+                                      _atualizarModalidadesEntrega(
+                                        aceitaTransportadora: valor,
+                                      );
+                                    },
+                              activeThumbColor: AppColors.wood600,
+                              title: const Text(
+                                'Transportadora',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: const Text(
+                                'Aceitar serviços de frete, como Loggi.',
+                              ),
+                              secondary: const Icon(
+                                Icons.local_shipping_outlined,
+                              ),
+                            ),
+
+                            if (_salvandoModalidades)
+                              const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: LinearProgressIndicator(),
+                              ),
                           ],
                         ),
                       ),

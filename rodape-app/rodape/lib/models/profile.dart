@@ -1,4 +1,3 @@
-
 import 'package:rodape/models/livro.dart';
 
 class Profile {
@@ -18,8 +17,6 @@ class Profile {
     required this.freteMaximo,
     this.createdAt,
     this.validadeCredito,
-    this.aceitaRetiradaPresencial = false,
-    this.pontoEncontro,
     this.aceitaUber = false,
     this.aceitaTransportadora = false,
     this.latitude,
@@ -55,8 +52,6 @@ class Profile {
   DateTime? validadeCredito;
 
   // Preferências de entrega
-  bool aceitaRetiradaPresencial = false;
-  String? pontoEncontro;
   bool aceitaUber = false;
   bool aceitaTransportadora = false;
 
@@ -81,8 +76,6 @@ class Profile {
       "rodas": rodas,
       "frete_maximo": freteMaximo,
       "validade_credito": validadeCredito?.toIso8601String(),
-      "aceita_retirada_presencial": aceitaRetiradaPresencial,
-      "ponto_encontro": pontoEncontro,
       "aceita_uber": aceitaUber,
       "aceita_transportadora": aceitaTransportadora,
       "latitude": latitude,
@@ -92,33 +85,28 @@ class Profile {
   }
 
   factory Profile.fromMap(Map<String, dynamic> map) => Profile(
-        id: map["id"]?.toString(),
-        authUserId: map["auth_user_id"]?.toString(),
-        nome: map["nome"] ?? "",
-        sobrenome: map["sobrenome"] ?? "",
-        telefone: map["telefone"] ?? "",
-        cep: map["cep"] ?? "",
-        rua: map["rua"] ?? "",
-        numero: map["numero"] ?? "",
-        complemento: map["complemento"] ?? "",
-        saldoCredito: (map["saldo_credito"] as num?)?.toInt() ?? 0,
-        entregues: (map["entregues"] as num?)?.toInt() ?? 0,
-        recebidos: (map["recebidos"] as num?)?.toInt() ?? 0,
-        rodas: (map["rodas"] as num?)?.toInt() ?? 0,
-        freteMaximo: (map["frete_maximo"] as num?)?.toDouble() ?? 25,
-        createdAt: DateTime.tryParse(map["created_at"]?.toString() ?? ""),
-        validadeCredito: DateTime.tryParse(
-          map["validade_credito"]?.toString() ?? "",
-        ),
-        aceitaRetiradaPresencial:
-            map["aceita_retirada_presencial"] as bool? ?? false,
-        pontoEncontro: map["ponto_encontro"]?.toString(),
-        aceitaUber: map["aceita_uber"] as bool? ?? false,
-        aceitaTransportadora:
-            map["aceita_transportadora"] as bool? ?? false,
-        latitude: (map["latitude"] as num?)?.toDouble(),
-        longitude: (map["longitude"] as num?)?.toDouble(),
-        localizacaoOrigem: map["localizacao_origem"]?.toString(),
-      );
+    id: map["id"]?.toString(),
+    authUserId: map["auth_user_id"]?.toString(),
+    nome: map["nome"] ?? "",
+    sobrenome: map["sobrenome"] ?? "",
+    telefone: map["telefone"] ?? "",
+    cep: map["cep"] ?? "",
+    rua: map["rua"] ?? "",
+    numero: map["numero"] ?? "",
+    complemento: map["complemento"] ?? "",
+    saldoCredito: (map["saldo_credito"] as num?)?.toInt() ?? 0,
+    entregues: (map["entregues"] as num?)?.toInt() ?? 0,
+    recebidos: (map["recebidos"] as num?)?.toInt() ?? 0,
+    rodas: (map["rodas"] as num?)?.toInt() ?? 0,
+    freteMaximo: (map["frete_maximo"] as num?)?.toDouble() ?? 25,
+    createdAt: DateTime.tryParse(map["created_at"]?.toString() ?? ""),
+    validadeCredito: DateTime.tryParse(
+      map["validade_credito"]?.toString() ?? "",
+    ),
+    aceitaUber: map["aceita_uber"] as bool? ?? false,
+    aceitaTransportadora: map["aceita_transportadora"] as bool? ?? false,
+    latitude: (map["latitude"] as num?)?.toDouble(),
+    longitude: (map["longitude"] as num?)?.toDouble(),
+    localizacaoOrigem: map["localizacao_origem"]?.toString(),
+  );
 }
-

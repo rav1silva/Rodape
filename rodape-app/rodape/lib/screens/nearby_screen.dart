@@ -348,6 +348,81 @@ class NearbyScreenState extends State<NearbyScreen> {
       return;
     }
 
+    final dono = await ProfileService.obterUsuarioPorId(e.donoId);
+
+    if (!mounted) return;
+
+    if (dono == null) {
+      RodapeNotification.show(
+        context,
+        'Não foi possível consultar as opções de entrega do proprietário.',
+        tipo: RodapeNotificationType.aviso,
+      );
+      return;
+    }
+
+    final modalidades = <String>[];
+
+    if (dono.aceitaUber) {
+      modalidades.add('uber');
+    }
+
+    if (dono.aceitaTransportadora) {
+      modalidades.add('transportadora');
+    }
+
+    if (modalidades.isEmpty) {
+      RodapeNotification.show(
+        context,
+        'Este proprietário não aceita nenhuma modalidade de entrega no momento.',
+        tipo: RodapeNotificationType.aviso,
+      );
+      return;
+    }
+
+    final modalidade = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.paper050,
+          title: const Text('Escolha a entrega'),
+          content: RadioGroup<String>(
+            groupValue: null,
+            onChanged: (valor) {
+              if (valor != null) {
+                Navigator.pop(dialogContext, valor);
+              }
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (dono.aceitaUber)
+                  const RadioListTile<String>(
+                    value: 'uber',
+                    title: Text('Uber / Uber Flash'),
+                    subtitle: Text('Entrega por aplicativo'),
+                  ),
+                if (dono.aceitaTransportadora)
+                  const RadioListTile<String>(
+                    value: 'transportadora',
+                    title: Text('Transportadora'),
+                    subtitle: Text('Ex.: Loggi'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (modalidade == null || !mounted) return;
+
     final frete = (e.frete ?? 0).toStringAsFixed(2).replaceAll('.', ',');
 
     final previsao = DateTime.now().add(const Duration(days: 3));
@@ -564,10 +639,10 @@ class NearbyScreenState extends State<NearbyScreen> {
       ),
     );
 
-    if (ok != true) return;
+    if (ok != true || !mounted) return;
 
     try {
-      await PedidoService.criar(e, user);
+      await PedidoService.criar(e, user, modalidade);
 
       final novo = await ProfileService.obterUsuarioPorId(user.id!);
 

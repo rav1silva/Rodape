@@ -86,34 +86,49 @@ class PedidoService {
   }
 
   /// Compra o exemplar com 1 crédito (função criar_pedido no Supabase).
-  static Future<String> criar(Exemplar exemplar, Profile user) async {
-    final id = await _db.rpc("criar_pedido", params: {
-      "p_exemplar": exemplar.id,
-      "p_solicitante": user.id,
-    });
+  static Future<String> criar(
+    Exemplar exemplar,
+    Profile user,
+    String modalidadeEntrega,
+  ) async {
+    final id = await _db.rpc(
+      "criar_pedido",
+      params: {
+        "p_exemplar": exemplar.id,
+        "p_solicitante": user.id,
+        "p_modalidade_entrega": modalidadeEntrega,
+      },
+    );
+
     EstanteStore.i.marcarDesatualizada();
     return id as String;
   }
 
   /// Cancela e devolve o crédito (função cancelar_pedido).
   static Future<void> cancelar(Pedido pedido, Profile user) async {
-    await _db.rpc("cancelar_pedido", params: {
-      "p_pedido": pedido.id,
-      "p_usuario": user.id,
-    });
+    await _db.rpc(
+      "cancelar_pedido",
+      params: {"p_pedido": pedido.id, "p_usuario": user.id},
+    );
     EstanteStore.i.marcarDesatualizada();
   }
 
   /// Avança o status: aceito, a_caminho ou entregue (função avancar_pedido).
-  static Future<void> avancar(Pedido pedido, Profile user, PedidoStatus novo) async {
-    await _db.rpc("avancar_pedido", params: {
-      "p_pedido": pedido.id,
-      "p_usuario": user.id,
-      "p_novo": novo.valor,
-    });
+  static Future<void> avancar(
+    Pedido pedido,
+    Profile user,
+    PedidoStatus novo,
+  ) async {
+    await _db.rpc(
+      "avancar_pedido",
+      params: {
+        "p_pedido": pedido.id,
+        "p_usuario": user.id,
+        "p_novo": novo.valor,
+      },
+    );
     EstanteStore.i.marcarDesatualizada();
   }
-
 
   static Future<List<Pedido>> pedidosRecebidos(Profile user) async {
     if (user.id == null) return [];
@@ -152,5 +167,4 @@ class PedidoService {
       return pedido;
     }).toList();
   }
-
 }

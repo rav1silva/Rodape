@@ -24,8 +24,7 @@ class ProfileService {
       throw Exception('Coordenadas fora dos limites permitidos.');
     }
 
-    if (user.localizacaoOrigem != 'gps' &&
-        user.localizacaoOrigem != 'cep') {
+    if (user.localizacaoOrigem != 'gps' && user.localizacaoOrigem != 'cep') {
       throw Exception('Origem da localização inválida.');
     }
 
@@ -58,6 +57,28 @@ class ProfileService {
     final resultado = await _db
         .from('profiles')
         .update({'frete_maximo': novoValor})
+        .eq('id', user.id!)
+        .select()
+        .single();
+
+    return Profile.fromMap(resultado);
+  }
+
+  static Future<Profile?> atualizarModalidadesEntrega(
+    Profile user, {
+    required bool aceitaUber,
+    required bool aceitaTransportadora,
+  }) async {
+    if (user.id == null) {
+      throw Exception('Usuário sem identificador.');
+    }
+
+    final resultado = await _db
+        .from('profiles')
+        .update({
+          'aceita_uber': aceitaUber,
+          'aceita_transportadora': aceitaTransportadora,
+        })
         .eq('id', user.id!)
         .select()
         .single();
@@ -160,26 +181,26 @@ class ProfileService {
     return resultado == null ? null : Profile.fromMap(resultado);
   }
 
-static Future<Profile?> atualizarDadosPessoais(Profile user) async {
-  if (user.id == null) {
-    throw Exception('Usuário sem identificador.');
+  static Future<Profile?> atualizarDadosPessoais(Profile user) async {
+    if (user.id == null) {
+      throw Exception('Usuário sem identificador.');
+    }
+
+    final resultado = await _db
+        .from('profiles')
+        .update({
+          'nome': user.nome,
+          'sobrenome': user.sobrenome,
+          'telefone': user.telefone,
+          'cep': user.cep,
+          'rua': user.rua,
+          'numero': user.numero,
+          'complemento': user.complemento,
+        })
+        .eq('id', user.id!)
+        .select()
+        .single();
+
+    return Profile.fromMap(resultado);
   }
-
-  final resultado = await _db
-      .from('profiles')
-      .update({
-        'nome': user.nome,
-        'sobrenome': user.sobrenome,
-        'telefone': user.telefone,
-        'cep': user.cep,
-        'rua': user.rua,
-        'numero': user.numero,
-        'complemento': user.complemento,
-      })
-      .eq('id', user.id!)
-      .select()
-      .single();
-
-  return Profile.fromMap(resultado);
-}
 }

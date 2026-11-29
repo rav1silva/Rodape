@@ -168,6 +168,17 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
     return '$dia/$mes/${data.year}';
   }
 
+  String _nomeModalidadeEntrega(String? modalidade) {
+    switch (modalidade) {
+      case 'uber':
+        return 'Uber / Uber Flash';
+      case 'transportadora':
+        return 'Transportadora';
+      default:
+        return 'Não informada';
+    }
+  }
+
   Widget _status(Pedido pedido) {
     final pendente = pedido.status == PedidoStatus.pendente;
     final caminho = pedido.status == PedidoStatus.aCaminho;
@@ -315,6 +326,32 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
                       ),
                     ),
                   ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(
+                Icons.local_shipping_outlined,
+                size: 18,
+                color: _marrom,
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Modalidade:',
+                style: TextStyle(color: Colors.black54, fontSize: 13),
+              ),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  _nomeModalidadeEntrega(pedido.modalidadeEntrega),
+                  style: const TextStyle(
+                    color: _texto,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

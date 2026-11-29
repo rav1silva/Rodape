@@ -532,6 +532,78 @@ class _EscolherExemplarSheetState extends State<_EscolherExemplarSheet> {
       return;
     }
 
+    final dono = await ProfileService.obterUsuarioPorId(exemplar.donoId);
+
+    if (!mounted) return;
+
+    if (dono == null) {
+      _mensagem(
+        'Não foi possível consultar as opções de entrega do proprietário.',
+      );
+      return;
+    }
+
+    final modalidades = <String>[];
+
+    if (dono.aceitaUber) {
+      modalidades.add('uber');
+    }
+
+    if (dono.aceitaTransportadora) {
+      modalidades.add('transportadora');
+    }
+
+    if (modalidades.isEmpty) {
+      _mensagem(
+        'Este proprietário não aceita nenhuma modalidade de entrega no momento.',
+      );
+      return;
+    }
+
+    final modalidade = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.paper100,
+        title: Text(
+          'Escolha a entrega',
+          style: AppTextStyles.display(fontSize: 21),
+        ),
+        content: RadioGroup<String>(
+          groupValue: null,
+          onChanged: (valor) {
+            if (valor != null) {
+              Navigator.pop(dialogContext, valor);
+            }
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dono.aceitaUber)
+                const RadioListTile<String>(
+                  value: 'uber',
+                  title: Text('Uber / Uber Flash'),
+                  subtitle: Text('Entrega por aplicativo'),
+                ),
+              if (dono.aceitaTransportadora)
+                const RadioListTile<String>(
+                  value: 'transportadora',
+                  title: Text('Transportadora'),
+                  subtitle: Text('Ex.: Loggi'),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+
+    if (modalidade == null || !mounted) return;
+
     final confirmado = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -563,7 +635,7 @@ class _EscolherExemplarSheetState extends State<_EscolherExemplarSheet> {
     setState(() => _resgatando = true);
 
     try {
-      await PedidoService.criar(exemplar, user);
+      await PedidoService.criar(exemplar, user, modalidade);
 
       try {
         final perfilAtualizado = await ProfileService.obterUsuarioPorId(
