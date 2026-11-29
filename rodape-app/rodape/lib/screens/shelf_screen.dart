@@ -22,13 +22,14 @@ import 'pedidos_recebidos_screen.dart';
 import 'exemplar_details_screen.dart';
 import 'meus_pedidos_screen.dart';
 
-/// Cor de cada filtro/estado na estante, seguindo a ordem das lombadas do
-/// logo: laranja, mostarda, oliva, petróleo e vinho ("Todos", por último).
+/// Cor de cada filtro/estado na estante, tiradas das lombadas do logo:
+/// disponível verde, reservado amarelo, a caminho azul, entregue laranja e
+/// "Todos" vermelho.
 Color _corDoStatus(ExemplarStatus status) => switch (status) {
-  ExemplarStatus.disponivel => AppColors.spineOrange,
+  ExemplarStatus.disponivel => AppColors.spineOlive,
   ExemplarStatus.reservado => AppColors.spineMustard,
-  ExemplarStatus.caminho => AppColors.spineOlive,
-  ExemplarStatus.entregue => AppColors.spineTeal,
+  ExemplarStatus.caminho => AppColors.spineTeal,
+  ExemplarStatus.entregue => AppColors.spineOrange,
 };
 
 const _corTodos = AppColors.spineWine;

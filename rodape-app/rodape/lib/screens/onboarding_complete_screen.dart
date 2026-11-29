@@ -71,21 +71,12 @@ class OnboardingCompleteScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      for (var i = 0; i < AppColors.spines.length; i++)
-                        Container(
-                          width: 26,
-                          height: 82.0 + (i * 8 % 40),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          decoration: BoxDecoration(
-                            color: AppColors.spines[i],
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                    ],
+                  Center(
+                    child: Image.asset(
+                      'lib/assets/images/logo.png',
+                      height: 120,
+                      semanticLabel: 'Logo do Rodapé',
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Text(

@@ -25,11 +25,11 @@ class AppColors {
   static const wood400 = Color(0xFF96745A);
 
   // Lombadas dos livros
-  static const spineOrange = Color(0xFFE3572B);
-  static const spineMustard = Color(0xFFD9A521);
-  static const spineOlive = Color(0xFF5C6B3A);
-  static const spineTeal = Color(0xFF1F6F6B);
-  static const spineWine = Color(0xFF8C2F39);
+  static const spineOrange = Color(0xFFD1552B);
+  static const spineMustard = Color(0xFFD9A629);
+  static const spineOlive = Color(0xFF5E6C3B);
+  static const spineTeal = Color(0xFF1F6F66);
+  static const spineWine = Color(0xFF8A2E39);
 
   static const spines = <Color>[
     spineOrange,
@@ -80,5 +80,5 @@ class AppColors {
 
   /// Fundo de `splash.png` / `app-icon.png`. Precisa bater com a cor da
   /// splash nativa (`flutter_native_splash` no pubspec) para não piscar.
-  static const splashBackground = Color(0xFFF2F0EC);
+  static const splashBackground = Color(0xFFEDECE5);
 }

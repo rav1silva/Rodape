@@ -131,15 +131,15 @@ flutter_launcher_icons:
   android: true
   # Android 8+: ícone adaptativo (o sistema recorta em círculo/squircle);
   # usa a versão com margem para as barras não serem cortadas.
-  adaptive_icon_background: "#F2F0EC"
+  adaptive_icon_background: "#EDECE5"
   adaptive_icon_foreground: assets/branding/app-icon-padded.png
   ios: true
   remove_alpha_ios: true
   web:
     generate: true
     image_path: lib/assets/images/app-icon.png
-    background_color: "#F2F0EC"
-    theme_color: "#F2F0EC"
+    background_color: "#EDECE5"
+    theme_color: "#EDECE5"
   windows:
     generate: true
     image_path: lib/assets/images/app-icon.png
@@ -149,11 +149,11 @@ flutter_launcher_icons:
 # Só a cor de fundo (igual à de splash.png); a arte completa é exibida pela
 # SplashScreen em Flutter, que ocupa a tela enquanto o app inicializa.
 flutter_native_splash:
-  color: "#F2F0EC"
+  color: "#EDECE5"
   android_12:
     # Android 12+ sempre mostra um ícone central, recortado em círculo.
     image: assets/branding/app-icon-padded.png
-    color: "#F2F0EC"
-    icon_background_color: "#F2F0EC"
+    color: "#EDECE5"
+    icon_background_color: "#EDECE5"
   web: true
   fullscreen: false

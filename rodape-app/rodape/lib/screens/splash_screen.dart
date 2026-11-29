@@ -42,7 +42,7 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    // Decodifica a imagem no tamanho da tela, não nos 1290×2796 originais.
+    // Decodifica a imagem no tamanho da tela, não no tamanho original.
     final larguraPx = (media.size.width * media.devicePixelRatio).round();
 
     return AnnotatedRegion<SystemUiOverlayStyle>(

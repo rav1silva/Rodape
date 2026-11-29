@@ -200,13 +200,10 @@ class _Hero extends StatelessWidget {
                 ).copyWith(letterSpacing: 1.5),
               ),
               const Spacer(),
-              Row(
-                children: [
-                  for (final c in AppColors.spines) ...[
-                    Container(width: 7, height: 20, color: c),
-                    if (c != AppColors.spines.last) const SizedBox(width: 3),
-                  ],
-                ],
+              Image.asset(
+                'lib/assets/images/logo.png',
+                height: 24,
+                semanticLabel: 'Logo do Rodapé',
               ),
             ],
           ),
