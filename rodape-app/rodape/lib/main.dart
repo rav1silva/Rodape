@@ -5,7 +5,17 @@ import 'package:rodape/models/address.dart';
 import 'package:rodape/models/onboarding_args.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'models/assinatura.dart';
+import 'screens/assinatura/assinatura_confirmada_screen.dart';
+import 'screens/assinatura/assinatura_screen.dart';
+import 'screens/assinatura/cartao_screen.dart';
+import 'screens/assinatura/checkout_args.dart';
+import 'screens/assinatura/forma_pagamento_screen.dart';
+import 'screens/assinatura/minha_assinatura_screen.dart';
+import 'screens/assinatura/pix_screen.dart';
+import 'services/assinatura_service.dart';
 import 'services/auth_service.dart';
+import 'widgets/assinatura_gate.dart';
 import 'services/profile_service.dart';
 import 'helpers/auth_helper.dart';
 import 'helpers/helper_pref.dart';
@@ -69,6 +79,14 @@ Future<String> rotaInicialPelaSessao() async {
     if (perfil != null) {
       AuthService.loggedUser = perfil;
       ProfileService.registerModel = perfil;
+
+      // Já confere a assinatura durante a splash; se falhar, o
+      // AssinaturaGate tenta de novo ao abrir a Home.
+      try {
+        await AssinaturaService.sincronizar();
+      } catch (e) {
+        debugPrint('Erro ao consultar assinatura: $e');
+      }
       return AppRoutes.home;
     }
 
@@ -197,7 +215,46 @@ Route<dynamic> _onGenerateRoute(RouteSettings settings) {
       );
 
     case AppRoutes.home:
-      return _buildRoute(settings, const RootShell());
+      // Só entra no app quem está no teste ou com assinatura em dia.
+      return _buildRoute(
+        settings,
+        const AssinaturaGate(child: RootShell()),
+      );
+
+    case CheckoutRoutes.assinatura:
+      return _buildRoute(
+        settings,
+        AssinaturaScreen(podeVoltar: settings.arguments == true),
+      );
+
+    case CheckoutRoutes.pagamento:
+      return _buildRoute(
+        settings,
+        FormaPagamentoScreen(args: settings.arguments as CheckoutArgs),
+      );
+
+    case CheckoutRoutes.pix:
+      return _buildRoute(
+        settings,
+        PixScreen(args: settings.arguments as CheckoutArgs),
+      );
+
+    case CheckoutRoutes.cartao:
+      return _buildRoute(
+        settings,
+        CartaoScreen(args: settings.arguments as CheckoutArgs),
+      );
+
+    case CheckoutRoutes.confirmada:
+      return _buildRoute(
+        settings,
+        AssinaturaConfirmadaScreen(
+          assinatura: settings.arguments as Assinatura,
+        ),
+      );
+
+    case CheckoutRoutes.minha:
+      return _buildRoute(settings, const MinhaAssinaturaScreen());
 
     case AppRoutes.onboarding:
     default:

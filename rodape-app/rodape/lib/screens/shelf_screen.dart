@@ -850,21 +850,18 @@ class _EmptyShelf extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 26, 16, 16),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var i = 0; i < AppColors.spines.length; i++)
-                Container(
-                  width: 26,
-                  height: 82.0 + (i * 8 % 40),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.spines[i],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-            ],
+          // Logo recortado nas bordas transparentes do PNG.
+          ClipRect(
+            child: Align(
+              widthFactor: .64,
+              heightFactor: .48,
+              child: Image.asset(
+                'assets/branding/logo-transparente.png',
+                width: 240,
+                height: 240,
+                semanticLabel: 'Rodapé',
+              ),
+            ),
           ),
           const SizedBox(height: 20),
           Text(

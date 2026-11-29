@@ -131,17 +131,36 @@ class ProfileService {
       );
       return resultado == true;
     } on PostgrestException catch (e) {
-      // RPC ainda não criada no projeto: não trava o cadastro, e o índice
-      // único em profiles continua barrando no fim.
+      // RPC ainda não criada no projeto: confere direto na tabela em vez de
+      // liberar o cadastro às cegas. Qualquer outro erro sobe e a tela
+      // bloqueia o avanço.
       if (e.code == 'PGRST202') {
         debugPrint(
           '[CADASTRO] RPC telefone_disponivel não existe no Supabase. '
-          'Rode a migration 20261122000000_telefone_disponivel.sql.',
+          'Rode a migration 20261122000000_telefone_disponivel.sql. '
+          'Conferindo direto em profiles.',
         );
-        return true;
+        return _telefoneDisponivelPelaTabela(telefone);
       }
       rethrow;
     }
+  }
+
+  /// Plano B de [telefoneDisponivel]: busca perfis cujo telefone termina
+  /// com os mesmos 4 dígitos e compara só os dígitos, como a RPC faz.
+  static Future<bool> _telefoneDisponivelPelaTabela(String telefone) async {
+    final digitos = telefone.replaceAll(RegExp(r'\D'), '');
+    if (digitos.length < 4) return true;
+
+    final candidatos = await _db
+        .from('profiles')
+        .select('telefone')
+        .like('telefone', '%${digitos.substring(digitos.length - 4)}');
+
+    return !candidatos.any(
+      (p) => (p['telefone']?.toString() ?? '').replaceAll(RegExp(r'\D'), '') ==
+          digitos,
+    );
   }
 
   /// true quando o erro veio da restrição única de telefone em profiles.

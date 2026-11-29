@@ -19,6 +19,8 @@ class RodapeTextField extends StatelessWidget {
     this.enabled = true,
     this.textCapitalization = TextCapitalization.none,
     this.autofocus = false,
+    this.hintText,
+    this.suffixIcon,
   });
 
   final String label;
@@ -31,6 +33,8 @@ class RodapeTextField extends StatelessWidget {
   final bool enabled;
   final TextCapitalization textCapitalization;
   final bool autofocus;
+  final String? hintText;
+  final Widget? suffixIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +72,12 @@ class RodapeTextField extends StatelessWidget {
           cursorColor: AppColors.wood800,
           decoration: InputDecoration(
             isDense: true,
+            hintText: hintText,
+            hintStyle: (mono
+                    ? AppTextStyles.mono(fontSize: 16, letterSpacing: 0.4)
+                    : AppTextStyles.sans(fontSize: 16))
+                .copyWith(color: AppColors.paperGray400, fontWeight: FontWeight.w400),
+            suffixIcon: suffixIcon,
             filled: true,
             fillColor: enabled ? AppColors.surfaceCard : AppColors.surfaceSunken,
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),

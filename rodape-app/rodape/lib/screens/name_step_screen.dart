@@ -112,6 +112,16 @@ class _NameStepScreenState extends State<NameStepScreen> {
         ..nome = nome
         ..sobrenome = sobrenome;
 
+      // Telefone repetido não avança: confere de novo antes de criar o
+      // perfil (cobre quem chegou aqui reabrindo o app pelo link do e-mail
+      // e quem teve o número tomado por outro cadastro no meio do fluxo).
+      if (!await ProfileService.telefoneDisponivel(widget.telefone)) {
+        if (!mounted) return;
+        setState(() => _salvando = false);
+        _telefoneEmUso();
+        return;
+      }
+
       // ETAPA 1 - Criar perfil no banco.
       debugPrint('[CADASTRO] Criando perfil...');
 
@@ -169,18 +179,41 @@ class _NameStepScreenState extends State<NameStepScreen> {
 
       setState(() => _salvando = false);
 
-      // Outro cadastro usou o mesmo telefone entre a
-      // checagem da tela anterior e este insert.
-      final mensagem = ProfileService.isTelefoneDuplicado(e)
-          ? 'Este telefone já está cadastrado em outra conta. Volte e '
-              'informe outro número.'
-          : 'Não foi possível concluir o cadastro. Tente novamente.';
+      // Outro cadastro usou o mesmo telefone entre a checagem e o insert
+      // (barrado pelo índice único, quando a migration estiver aplicada).
+      if (ProfileService.isTelefoneDuplicado(e)) {
+        _telefoneEmUso();
+        return;
+      }
 
       RodapeNotification.show(
         context,
-        mensagem,
+        'Não foi possível concluir o cadastro. Tente novamente.',
         tipo: RodapeNotificationType.erro,
         duracao: const Duration(seconds: 5),
+      );
+    }
+  }
+
+  /// Telefone já pertence a outro perfil: volta para trocar o número.
+  void _telefoneEmUso() {
+    RodapeNotification.show(
+      context,
+      'Este telefone já está cadastrado em outra conta. Informe outro número.',
+      tipo: RodapeNotificationType.erro,
+      duracao: const Duration(seconds: 5),
+    );
+
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      // Chegou aqui direto (app reaberto pelo link): a tela de acesso
+      // detecta a conta sem perfil e pede outro telefone.
+      nav.pushNamedAndRemoveUntil(
+        '/phone',
+        (_) => false,
+        arguments: const PhoneStepArgs(isLogin: true),
       );
     }
   }

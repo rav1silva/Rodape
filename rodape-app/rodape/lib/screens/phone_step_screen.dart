@@ -377,11 +377,14 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
   // Fluxo de cadastro/login
   // ---------------------------------------------------------------------
 
-  /// Confere, antes de criar a conta, se o telefone já pertence a outro
-  /// perfil. Assim nenhum e-mail de confirmação é enviado à toa.
-  Future<bool> _telefoneLiberado() async {
+  /// Confere se o telefone já pertence a outro perfil. Chamado antes de
+  /// criar a conta (para nenhum e-mail sair à toa) e de novo antes de ir
+  /// para o passo do nome — nenhum caminho avança com telefone repetido.
+  Future<bool> _telefoneLiberado([String? telefone]) async {
     try {
-      final disponivel = await ProfileService.telefoneDisponivel(_telefone);
+      final disponivel = await ProfileService.telefoneDisponivel(
+        telefone ?? _telefone,
+      );
       if (disponivel) return true;
 
       if (!mounted) return false;
@@ -407,6 +410,19 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
 
   Future<void> _continuarCadastro(String authUserId, {String? telefone}) async {
     final telefoneCadastro = telefone ?? _telefone;
+
+    // Conta já autenticada (ex.: depois de confirmar o e-mail): se o
+    // telefone foi tomado por outro perfil, pede outro número aqui mesmo.
+    if (!await _telefoneLiberado(telefoneCadastro)) {
+      if (!mounted) return;
+      setState(() {
+        _pararEspera();
+        _enviando = false;
+        _aguardandoTelefone = true;
+        _authUserIdPendente = authUserId;
+      });
+      return;
+    }
 
     ProfileService.registerModel.authUserId = authUserId;
     ProfileService.registerModel.telefone = telefoneCadastro;
@@ -495,8 +511,8 @@ class _PhoneStepScreenState extends State<PhoneStepScreen>
       }
 
       setState(() => _enviando = true);
-      if (!await _telefoneLiberado()) return;
 
+      // _continuarCadastro confere o telefone antes de seguir.
       await _continuarCadastro(authUserId);
       return;
     }

@@ -90,6 +90,11 @@ class SettingsScreen extends StatelessWidget {
               onBack: () => Navigator.of(context).maybePop(),
             ),
             _item(
+              icon: Icons.workspace_premium_outlined,
+              label: 'Assinatura',
+              onTap: () => Navigator.of(context).pushNamed('/assinatura/minha'),
+            ),
+            _item(
               icon: Icons.description_outlined,
               label: 'Termos de uso',
               onTap: () => _abrir(context, 'Termos de uso', LegalTexts.termos),

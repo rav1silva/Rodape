@@ -275,8 +275,8 @@ class HomeScreenState extends State<HomeScreen> {
           ),
           RodapeButton(
             label: acao.botao,
-            variant: RodapeButtonVariant.quiet,
-            size: RodapeButtonSize.sm,
+            variant: RodapeButtonVariant.accent,
+            size: RodapeButtonSize.md,
             onPressed: acao.aoClicar,
           ),
         ],
@@ -387,8 +387,8 @@ class HomeScreenState extends State<HomeScreen> {
                             const SizedBox(height: 10),
                             RodapeButton(
                               label: 'Ver todos em Perto',
-                              variant: RodapeButtonVariant.quiet,
-                              size: RodapeButtonSize.sm,
+                              variant: RodapeButtonVariant.accent,
+                              size: RodapeButtonSize.md,
                               // Sem nada da lista por perto, abre com o
                               // filtro "Só minha lista" desligado.
                               onPressed: () => widget.onAbrirPerto(
