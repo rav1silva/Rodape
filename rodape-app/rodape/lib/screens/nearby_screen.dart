@@ -253,7 +253,7 @@ class NearbyScreenState extends State<NearbyScreen> {
                 ),
                 SizedBox(width: 6),
                 Text(
-                  'Este exemplar ainda não possui fotos reais.',
+                  'Este exemplar não tem fotos.',
                   style: TextStyle(color: AppColors.paperGray600, fontSize: 12),
                 ),
               ],
