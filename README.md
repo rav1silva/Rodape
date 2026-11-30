@@ -6,9 +6,12 @@
 
 `DESENVOLVIMENTO MOBILE`
 
+**"Passe adiante. Resgate quando quiser."**
+
 ## Integrantes
 
 * Leonardo de Souza Fernandes
+* Lucas
 * Ravi Dornelas e Silva
 
 ## Orientadores
@@ -19,9 +22,9 @@
 
 **Apresentamos o Rodapé! Uma plataforma desenvolvida para conectar pessoas através dos livros e facilitar a troca de obras entre leitores.**
 
-O projeto consiste no desenvolvimento de um aplicativo mobile voltado para a troca de livros entre usuários. A proposta do Rodapé é criar uma comunidade onde leitores possam disponibilizar livros que já terminaram de ler e encontrar outras obras disponíveis para troca.
+O projeto consiste no desenvolvimento de um aplicativo mobile voltado para a troca de livros físicos usados entre usuários. A proposta do Rodapé é criar uma comunidade onde leitores possam disponibilizar livros que já terminaram de ler e encontrar outras obras disponíveis perto deles.
 
-Por meio do aplicativo, os usuários podem visualizar livros disponíveis, cadastrar suas próprias obras e encontrar outros leitores interessados em realizar trocas. Dessa forma, o projeto incentiva a reutilização de livros, reduz o desperdício e facilita o acesso à leitura.
+Por meio do aplicativo, os usuários podem visualizar livros disponíveis, cadastrar suas próprias obras e resgatar exemplares de outros leitores. Dessa forma, o projeto incentiva a reutilização de livros, reduz o desperdício e facilita o acesso à leitura.
 
 O Rodapé busca transformar livros que estão parados em estantes em novas oportunidades de leitura. Assim, uma obra que já foi lida por uma pessoa pode continuar circulando e proporcionando conhecimento, entretenimento e novas experiências para outros leitores.
 
@@ -33,3 +36,63 @@ O projeto possui materiais para apresentação e demonstração do conceito da a
 2. [Pitch do Projeto](pitch.pdf)
 
 Os materiais estão disponíveis no repositório do projeto.
+
+## 1. O Problema
+
+O Rodapé foca em fazer circular o acervo que já existe nas casas das pessoas, sem depender de troca direta simultânea ("coincidência dupla de desejos"). A premissa central do projeto é simples: os livros já estão parados nas estantes, e o que falta é uma corrente contínua — aliada a um aplicativo móvel com arquitetura *offline-first* — para conectá-los a novos leitores com praticidade, segurança e entrega sob demanda.
+
+Embora os livros já estejam distribuídos entre os leitores, a circulação entre estantes esbarra em barreiras econômicas, logísticas e de conectividade no dia a dia:
+
+* **Preço médio que afasta leitores**: com o preço médio do livro no varejo em R$ 51,56, um orçamento mensal restrito (como R$ 100/mês) comporta poucos exemplares e exige escolhas certeiras.
+* **Acervo imobilizado na estante**: leitores ativos acumulam dezenas de livros já lidos que ficam parados — por exemplo, 40 livros — enquanto faltam justamente os títulos desejados no momento.
+* **Limite da troca direta**: grupos ou combinações de troca direta exigem coincidência dupla de desejos no mesmo instante, o que faz as trocas travarem após as primeiras semanas.
+* **Falta de circulação local e de resiliência offline**: sem um fluxo contínuo por proximidade, sem depender de "rodas" fechadas e sem suporte a ações quando a conexão falha, exemplares ficam parados ou a edição da lista de desejos é interrompida.
+
+Nosso objetivo é destravar o acervo parado por meio de uma corrente contínua de livros, onde cada exemplar segue adiante e o usuário pode continuar interagindo com sua lista mesmo sem internet.
+
+## 2. A Solução: Rodapé
+
+O Rodapé resolve a troca de livros físicos por meio de um sistema de **créditos** e **sincronização offline-first**, desvinculando o ato de passar um livro adiante do ato de resgatar outro.
+
+Ao entregar um livro a quem pediu, o usuário ganha **+1 crédito**; ao resgatar um exemplar disponível no seu raio, utiliza **1 crédito** e paga o **frete** do trajeto. Assim, o mesmo exemplar segue circulando de mão em mão ("1ª mão", "2ª mão", …) sem exigir que uma troca feche para a próxima acontecer.
+
+O acesso ao aplicativo é por **assinatura** (R$ 14,90/mês ou R$ 149,00/ano), com **30 dias de teste grátis** na primeira assinatura de cada conta.
+
+## 3. Funcionalidades e Arquitetura do App
+
+Com base no modo offline e na estrutura do repositório (`rodape-app/rodape`), o Rodapé reúne as seguintes experiências e componentes técnicos:
+
+* **Acesso, verificação de conta e onboarding**: cadastro e login por e-mail e senha com link de confirmação (Supabase Auth), etapas de cadastro (CEP, descoberta de livros próximos, telefone — um por conta — e nome) e aceite dos termos, com a identidade visual e o ícone do app.
+* **Assinatura e checkout**: o app só abre durante o teste ou com a assinatura em dia; pagamento por Pix Automático ou cartão de crédito, e cancelamento em Configurações › Assinatura. Hoje o pagamento é simulado no app, já estruturado para a API do Mercado Pago.
+* **Descoberta e busca por proximidade**: tela inicial e busca de exemplares próximos (como títulos em até 3 km), com filtros de distância, estado de conservação e limite de frete, além de visualização detalhada de livros e exemplares.
+* **Cadastro de livros por código de barras (ISBN)**: permite cadastrar livros da estante e disponibilizá-los via leitura de código de barras (`isbn_scanner_screen.dart`), gerenciando a estante e acompanhando pedidos feitos ou recebidos.
+* **Sistema de créditos sem rodas**: ganho de **+1 crédito** ao entregar um livro (sem custo de envio para quem passa adiante, pois quem resgata paga o frete) e uso de **1 crédito + frete** ao resgatar um exemplar quando quiser, escolhendo a modalidade de entrega (Uber ou transportadora).
+* **Lista de desejos offline-first e sincronização com Supabase**: a interface lê e grava no armazenamento local (catálogo de livros, lista de desejos e fila de alterações pendentes), permitindo adicionar ou remover desejos sem conexão. Quando há internet — ou automaticamente ao reconectar —, a fila é enviada em ordem: um item por vez, com ID fixo para evitar duplicidade se a requisição cair no meio, removendo da fila os itens recebidos pelo servidor e atualizando a lista oficial quando a fila não mudou durante o envio.
+* **Perfil, notificações e termos**: área para consultar dados do perfil, notificações, configurações, termos legais e o interesse de outros usuários nos livros anunciados.
+
+## 4. Objetivos Futuros
+
+O Rodapé busca facilitar a vida dos seus usuários integrando-se efetivamente a uma API de entregas, como a da **Uber** ou do **Mercado Livre**, para calcular o frete e fazer as entregas dos livros, e ligando o checkout da assinatura à API real do **Mercado Pago**.
+
+Além disso, o Rodapé busca conectar a economia circular de livros físicos a metas da Agenda 2030 da ONU, com foco em reuso e ampliação de acesso:
+
+* **ODS 12 (Meta 12.5 – Consumo e Produção Responsáveis)**: incentiva a prevenção, a redução e o reuso ao fazer a mesma unidade física circular entre vários leitores — acompanhada diretamente pelo indicador de **contagem de mãos** no produto.
+* **ODS 10 (Meta 10.2 – Redução das Desigualdades)**: ajuda a desvincular o acesso à leitura do poder de compra imediato frente ao preço médio de varejo.
+* **ODS 4 (Educação de Qualidade)**: amplia o volume e a diversidade de leitura para quem já lê, com receita vinda da assinatura e não da venda de livros novos (coleta e entrega são terceirizadas e o frete é pago por quem resgata).
+
+## 5. Estrutura do Repositório e Materiais
+
+O repositório reúne o pitch de apresentação, materiais de fluxo/telas e o aplicativo multiplataforma em Flutter com backend e funções no Supabase:
+
+* **Repositório**: [github.com/rav1silva/Rodape](https://github.com/rav1silva/Rodape)
+* **Apresentação e materiais de apoio**: `README.md`, `pitch.pdf` e `Rodape - Telas do App v2 (offline).html` na raiz do repositório (links na seção Apresentação).
+* **Aplicativo (`rodape-app/rodape`)**: projeto Flutter (`pubspec.yaml`, `lib/`) estruturado em `screens/`, `widgets/`, `models/`, `services/`, `helpers/`, `data/`, `theme/` e `extensions/`, com suporte a múltiplas plataformas (`android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/`).
+* **Backend / Supabase (`rodape-app/rodape/supabase`)**: configuração em `config.toml`, migrações SQL em `migrations/` e Edge Function em `functions/gerenciar-pedido/index.ts`.
+
+## 6. Como Contribuir
+
+Se você tem interesse em acompanhar ou colaborar com o Rodapé, explore o código e os materiais do projeto, abra uma **Issue** para relatar bugs ou sugerir melhorias, ou envie um **Pull Request** com suas contribuições.
+
+---
+
+**Rodapé — Passe adiante. Resgate quando quiser.**
