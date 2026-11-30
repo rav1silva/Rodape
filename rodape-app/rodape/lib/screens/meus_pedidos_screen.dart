@@ -120,6 +120,28 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
     }
   }
 
+  Future<void> _iniciarPagamento(Pedido pedido) async {
+    if (_processando.contains(pedido.id)) return;
+
+    setState(() => _processando.add(pedido.id));
+
+    try {
+      await PedidoService.iniciarPagamento(pedido.id);
+
+      if (!mounted) return;
+
+      _mensagem('Checkout aberto. Conclua as etapas no ambiente de teste.');
+    } catch (e) {
+      if (!mounted) return;
+
+      _mensagem('Não foi possível abrir o checkout: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _processando.remove(pedido.id));
+      }
+    }
+  }
+
   Future<void> _confirmarRecebimento(Pedido pedido) async {
     final confirmar = await _confirmar(
       titulo: 'Confirmar recebimento?',
@@ -222,14 +244,29 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
     final carregando = _processando.contains(pedido.id);
 
     if (pedido.status == PedidoStatus.pendente) {
-      return SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: carregando ? null : () => _cancelar(pedido),
-          icon: const Icon(Icons.cancel_outlined),
-          label: const Text('Cancelar pedido'),
-          style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ElevatedButton.icon(
+            onPressed: carregando ? null : () => _iniciarPagamento(pedido),
+            icon: const Icon(Icons.payment),
+            label: const Text('Pagar frete / Retomar checkout'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _marrom,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: carregando ? null : () => _cancelar(pedido),
+            icon: const Icon(Icons.cancel_outlined),
+            label: const Text('Cancelar pedido'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.red.shade700,
+            ),
+          ),
+        ],
       );
     }
 

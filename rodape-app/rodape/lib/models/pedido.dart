@@ -20,6 +20,7 @@ class Pedido {
     this.solicitante,
     this.creditosReservados,
     this.modalidadeEntrega,
+    this.statusPagamento,
   });
 
   final String id;
@@ -34,6 +35,7 @@ class Pedido {
   final String destinatarioId;
   final int? creditosReservados;
   final String? modalidadeEntrega;
+  String? statusPagamento;
 
   Profile? solicitante;
   Livro? livro;
@@ -52,5 +54,6 @@ class Pedido {
     destinatarioId: map["destinatario_id"],
     creditosReservados: (map["creditos_reservados"] as num?)?.toInt(),
     modalidadeEntrega: map["modalidade_entrega"],
+    statusPagamento: map["status_pagamento"] as String?,
   );
 }

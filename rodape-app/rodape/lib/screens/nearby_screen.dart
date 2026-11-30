@@ -793,7 +793,9 @@ class NearbyScreenState extends State<NearbyScreen> {
     if (ok != true || !mounted) return;
 
     try {
-      await PedidoService.criar(e, user, modalidade);
+      // Cria o pedido e guarda seu ID para não criar outro
+      // caso a abertura do checkout apresente algum problema.
+      final pedidoId = await PedidoService.criar(e, user, modalidade);
 
       final novo = await ProfileService.obterUsuarioPorId(user.id!);
 
@@ -803,15 +805,32 @@ class NearbyScreenState extends State<NearbyScreen> {
 
       if (!mounted) return;
 
+      setState(() {
+        _obterExemplaresFuture = _obterExemplares();
+      });
+
+      try {
+        await PedidoService.iniciarPagamento(pedidoId);
+      } catch (erroPagamento) {
+        if (!mounted) return;
+
+        RodapeNotification.show(
+          context,
+          'Pedido criado, mas não foi possível abrir o pagamento. '
+          'Não crie outro pedido. ID: $pedidoId',
+          tipo: RodapeNotificationType.aviso,
+          duracao: const Duration(seconds: 8),
+        );
+        return;
+      }
+
+      if (!mounted) return;
+
       RodapeNotification.show(
         context,
         'Pedido criado! Acompanhe em Perfil > Meus pedidos.',
         tipo: RodapeNotificationType.sucesso,
       );
-
-      setState(() {
-        _obterExemplaresFuture = _obterExemplares();
-      });
     } on PostgrestException catch (err) {
       if (!mounted) return;
 
@@ -826,7 +845,7 @@ class NearbyScreenState extends State<NearbyScreen> {
 
       RodapeNotification.show(
         context,
-        'Sem conexão. Tente de novo quando a internet voltar.',
+        'Não foi possível criar o pedido. Verifique sua conexão.',
         tipo: RodapeNotificationType.aviso,
       );
     }

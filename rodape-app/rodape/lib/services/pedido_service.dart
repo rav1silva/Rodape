@@ -4,6 +4,7 @@ import 'package:rodape/models/pedido.dart';
 import 'package:rodape/models/profile.dart';
 import 'package:rodape/services/estante_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class PedidoService {
   static final _db = Supabase.instance.client;
@@ -21,10 +22,7 @@ class PedidoService {
     return first != null ? Pedido.fromMap(first) : null;
   }
 
-  /// Totais do perfil, calculados a partir dos pedidos:
-  /// - entregues: exemplares do usuário que ele já enviou (a caminho ou
-  ///   entregue) — o mesmo critério da estante;
-  /// - recebidos: pedidos do usuário que já chegaram (entregue).
+  /// Totais do perfil, calculados a partir dos pedidos.
   static Future<({int entregues, int recebidos})> contarTrocas(
     Profile user,
   ) async {
@@ -63,7 +61,9 @@ class PedidoService {
 
   // ---------- fluxo de entregas ----------
 
-  /// Pedidos que o usuário fez, já com exemplar e livro (para a tela "Meus pedidos").
+  /// Pedidos que o usuário fez, já com exemplar e livro.
+
+  /// Pedidos que o usuário fez, já com exemplar, livro e pagamento.
   static Future<List<Pedido>> meusPedidos(Profile user) async {
     if (user.id == null) return [];
 
@@ -73,19 +73,51 @@ class PedidoService {
         .eq("solicitante_id", user.id!)
         .order("created_at", ascending: false);
 
-    return result.map((m) {
+    final pedidos = result.map((m) {
       final p = Pedido.fromMap(m);
       final ex = m["exemplares"] as Map<String, dynamic>?;
+
       if (ex != null) {
         p.exemplar = Exemplar.fromMap(ex);
+
         final lv = ex["livros"] as Map<String, dynamic>?;
-        if (lv != null) p.livro = Livro.fromMap(lv);
+        if (lv != null) {
+          p.livro = Livro.fromMap(lv);
+        }
       }
+
       return p;
     }).toList();
+
+    if (pedidos.isEmpty) return pedidos;
+
+    final pedidoIds = pedidos.map((p) => p.id).toList();
+
+    final pagamentos = await _db
+        .from("pagamentos")
+        .select("pedido_id, status")
+        .inFilter("pedido_id", pedidoIds);
+
+    final statusPorPedido = <String, String>{};
+
+    for (final pagamento in pagamentos) {
+      final pedidoId = pagamento["pedido_id"] as String;
+      final status = pagamento["status"] as String;
+
+      // Pagamento aprovado tem prioridade sobre tentativas pendentes.
+      if (status == "aprovado" || !statusPorPedido.containsKey(pedidoId)) {
+        statusPorPedido[pedidoId] = status;
+      }
+    }
+
+    for (final pedido in pedidos) {
+      pedido.statusPagamento = statusPorPedido[pedido.id];
+    }
+
+    return pedidos;
   }
 
-  /// Compra o exemplar com 1 crédito (função criar_pedido no Supabase).
+  /// Cria o pedido e reserva os créditos.
   static Future<String> criar(
     Exemplar exemplar,
     Profile user,
@@ -104,16 +136,70 @@ class PedidoService {
     return id as String;
   }
 
-  /// Cancela e devolve o crédito (função cancelar_pedido).
-  static Future<void> cancelar(Pedido pedido, Profile user) async {
-    await _db.rpc(
-      "cancelar_pedido",
-      params: {"p_pedido": pedido.id, "p_usuario": user.id},
+  /// Solicita ou reutiliza o checkout de um pedido existente.
+  static Future<void> iniciarPagamento(String pedidoId) async {
+    final resposta = await _db.functions.invoke(
+      "criar-pagamento",
+      body: {"pedido_id": pedidoId},
     );
+
+    if (resposta.status < 200 || resposta.status >= 300) {
+      throw Exception("Não foi possível iniciar o pagamento do frete.");
+    }
+
+    final dados = resposta.data;
+
+    if (dados is! Map) {
+      throw Exception("Resposta inválida ao iniciar o pagamento.");
+    }
+
+    final checkoutUrl = dados["checkout_url"];
+
+    if (checkoutUrl is! String || checkoutUrl.isEmpty) {
+      throw Exception(
+        dados["erro"]?.toString() ??
+            "O Mercado Pago não retornou o endereço do checkout.",
+      );
+    }
+
+    final uri = Uri.tryParse(checkoutUrl);
+
+    if (uri == null ||
+        uri.scheme != "https" ||
+        !(uri.host == "mercadopago.com" ||
+            uri.host.endsWith(".mercadopago.com") ||
+            uri.host == "mercadopago.com.br" ||
+            uri.host.endsWith(".mercadopago.com.br"))) {
+      throw Exception("O endereço de checkout retornado é inválido.");
+    }
+
+    final abriu = await launchUrl(uri, mode: LaunchMode.externalApplication);
+
+    if (!abriu) {
+      throw Exception("Não foi possível abrir o checkout no navegador.");
+    }
+  }
+
+  /// Cancela o pedido através da Edge Function.
+  /// O checkout remoto é cancelado antes da devolução dos créditos.
+  static Future<void> cancelar(Pedido pedido, Profile user) async {
+    if (user.id == null) {
+      throw Exception("Usuário não autenticado.");
+    }
+
+    final resposta = await _db.functions.invoke(
+      "cancelar-pedido",
+      body: {"pedido_id": pedido.id},
+    );
+
+    if (resposta.status < 200 || resposta.status >= 300) {
+      throw Exception("Não foi possível cancelar o pedido.");
+    }
+
     EstanteStore.i.marcarDesatualizada();
   }
 
-  /// Avança o status: aceito, a_caminho ou entregue (função avancar_pedido).
+  /// Avança o status: aceito, a_caminho ou entregue.
   static Future<void> avancar(
     Pedido pedido,
     Profile user,
@@ -127,6 +213,7 @@ class PedidoService {
         "p_novo": novo.valor,
       },
     );
+
     EstanteStore.i.marcarDesatualizada();
   }
 
@@ -150,6 +237,7 @@ class PedidoService {
       final pedido = Pedido.fromMap(m);
 
       final ex = m["exemplares"] as Map<String, dynamic>?;
+
       if (ex != null) {
         pedido.exemplar = Exemplar.fromMap(ex);
 
@@ -160,6 +248,7 @@ class PedidoService {
       }
 
       final solicitanteMap = m["solicitante"] as Map<String, dynamic>?;
+
       if (solicitanteMap != null) {
         pedido.solicitante = Profile.fromMap(solicitanteMap);
       }
