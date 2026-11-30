@@ -240,8 +240,37 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
     );
   }
 
+  
   Widget _acoes(Pedido pedido) {
     final carregando = _processando.contains(pedido.id);
+
+    if (pedido.status == PedidoStatus.pendente &&
+        pedido.statusPagamento == 'aprovado') {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.green.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.green.shade200),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.check_circle, color: Colors.green),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Frete pago! Aguardando aceitação do dono do exemplar.',
+                style: TextStyle(
+                  color: Colors.green,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     if (pedido.status == PedidoStatus.pendente) {
       return Column(
@@ -309,6 +338,7 @@ class _MeusPedidosScreenState extends State<MeusPedidosScreen> {
 
     return const SizedBox.shrink();
   }
+
 
   Widget _cartao(Pedido pedido) {
     final livro = pedido.livro;

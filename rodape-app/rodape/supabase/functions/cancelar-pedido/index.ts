@@ -10,6 +10,33 @@ const json = (body: unknown, status = 200) =>
 
 const MP_URL = "https://api.mercadopago.com/v1/orders";
 
+// Gera uma chave exclusiva para o cancelamento.
+// É determinística: novas tentativas do mesmo pagamento reutilizam
+// a mesma chave, sem reutilizar a chave da criação da Order.
+const gerarChaveCancelamento = async (pagamentoId: string) => {
+  const dados = new TextEncoder().encode(
+    `rodape-cancelamento:${pagamentoId}`,
+  );
+
+  const hash = await crypto.subtle.digest("SHA-256", dados);
+  const bytes = new Uint8Array(hash).slice(0, 16);
+
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+  const hex = Array.from(bytes)
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20, 32),
+  ].join("-");
+};
+
 export default {
   fetch: withSupabase(
     { auth: ["user"] },
@@ -101,6 +128,7 @@ export default {
 
         if (pagamentoError) {
           console.error("Erro ao consultar pagamento:", pagamentoError);
+
           return json(
             { erro: "Não foi possível consultar o pagamento." },
             500,
@@ -117,8 +145,7 @@ export default {
           );
         }
 
-        // Não permite cancelar localmente se não sabemos qual Order
-        // do Mercado Pago corresponde à tentativa pendente.
+        // Não permite cancelar localmente sem identificar a Order.
         if (
           pagamento?.status === "pendente" &&
           pagamento?.provedor === "mercado_pago" &&
@@ -138,7 +165,6 @@ export default {
           pagamento?.provedor === "mercado_pago" &&
           pagamento.provedor_pagamento_id
         ) {
-          // Bloqueia a operação se o ambiente não for explicitamente teste.
           const ambiente = Deno.env.get("MERCADOPAGO_ENVIRONMENT");
 
           if (ambiente !== "test") {
@@ -155,13 +181,27 @@ export default {
             );
           }
 
-          const token = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+          const tokenOriginal = Deno.env.get(
+            "MERCADOPAGO_ACCESS_TOKEN",
+          );
+          const token = tokenOriginal?.trim();
 
           if (!token) {
             console.error("Access Token do Mercado Pago não configurado.");
 
             return json(
               { erro: "Credencial de teste não configurada." },
+              500,
+            );
+          }
+
+          if (/[\u0000-\u001F\u007F]/.test(token)) {
+            console.error(
+              "Access Token contém caracteres inválidos para um cabeçalho HTTP.",
+            );
+
+            return json(
+              { erro: "Configuração inválida do pagamento." },
               500,
             );
           }
@@ -180,13 +220,16 @@ export default {
             );
           };
 
-          // Confere o estado atual antes de solicitar cancelamento.
+          // Consulta o estado atual da Order.
           const consulta = await consultarOrder();
 
           if (!consulta.ok) {
+            const detalheConsulta = await consulta.text();
+
             console.error(
-              "Erro ao consultar Order:",
+              "Erro ao consultar Order no Mercado Pago:",
               consulta.status,
+              detalheConsulta,
             );
 
             return json(
@@ -200,21 +243,33 @@ export default {
 
           let order = await consulta.json();
 
+          // Confirma que a Order pertence a este pagamento.
           if (
             String(order?.id ?? "") !== orderId ||
             order?.external_reference !== pagamento.referencia_externa
           ) {
+            console.error(
+              "Order não corresponde ao pagamento:",
+              orderId,
+            );
+
             return json(
               { erro: "A Order não corresponde ao pagamento do pedido." },
               409,
             );
           }
 
+          // Se já estiver cancelada, não solicita novamente.
           if (order.status !== "canceled") {
             if (
               order.status !== "created" &&
               order.status !== "action_required"
             ) {
+              console.error(
+                "Order em estado que não permite cancelamento:",
+                order.status,
+              );
+
               return json(
                 {
                   erro:
@@ -225,7 +280,10 @@ export default {
               );
             }
 
-            // UUID do pagamento: chave estável e única para a tentativa.
+            const chaveCancelamento =
+              await gerarChaveCancelamento(pagamento.id);
+
+            // Solicita cancelamento da Order.
             const cancelamento = await fetch(
               `${MP_URL}/${encodeURIComponent(orderId)}/cancel`,
               {
@@ -233,23 +291,45 @@ export default {
                 headers: {
                   Authorization: `Bearer ${token}`,
                   "Content-Type": "application/json",
-                  "X-Idempotency-Key": pagamento.id,
+                  "X-Idempotency-Key": chaveCancelamento,
                 },
               },
             );
 
+            const cancelamentoTexto = await cancelamento.text();
+
+            let cancelamentoData: any = null;
+
+            try {
+              cancelamentoData = cancelamentoTexto
+                ? JSON.parse(cancelamentoTexto)
+                : null;
+            } catch {
+              cancelamentoData = {
+                resposta: cancelamentoTexto,
+              };
+            }
+
             if (cancelamento.ok) {
-              order = await cancelamento.json();
+              order = cancelamentoData;
             } else {
-              // Pode ter ocorrido uma falha de comunicação depois
-              // de o Mercado Pago efetivar o cancelamento.
+              console.error(
+                "Erro detalhado ao cancelar Order no Mercado Pago:",
+                cancelamento.status,
+                cancelamentoData,
+              );
+
+              // Verifica se o cancelamento ocorreu apesar da resposta de erro.
               const novaConsulta = await consultarOrder();
 
               if (!novaConsulta.ok) {
+                const detalheNovaConsulta =
+                  await novaConsulta.text();
+
                 console.error(
-                  "Não foi possível confirmar o cancelamento remoto.",
-                  cancelamento.status,
+                  "Não foi possível confirmar o cancelamento remoto:",
                   novaConsulta.status,
+                  detalheNovaConsulta,
                 );
 
                 return json(
@@ -264,11 +344,23 @@ export default {
               order = await novaConsulta.json();
             }
 
+            // Só prossegue se a Order estiver efetivamente cancelada.
             if (
               String(order?.id ?? "") !== orderId ||
               order?.external_reference !== pagamento.referencia_externa ||
               order?.status !== "canceled"
             ) {
+              console.error(
+                "Cancelamento não confirmado:",
+                {
+                  orderId: order?.id ?? null,
+                  status: order?.status ?? null,
+                  externalReferenceConfere:
+                    order?.external_reference ===
+                    pagamento.referencia_externa,
+                },
+              );
+
               return json(
                 {
                   erro:
@@ -282,7 +374,6 @@ export default {
         }
 
         // Só cancela localmente depois da confirmação remota.
-        // Usa a sessão do usuário para preservar auth.uid().
         const { error: cancelarError } = await ctx.supabase.rpc(
           "cancelar_pedido",
           {

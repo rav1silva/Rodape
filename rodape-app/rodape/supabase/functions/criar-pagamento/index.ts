@@ -47,10 +47,24 @@ export default {
           return json({ erro: "ID do pedido inválido." }, 400);
         }
 
-        const token = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+        // Lê e valida o token sem expor seu conteúdo nos logs.
+        const tokenOriginal = Deno.env.get("MERCADOPAGO_ACCESS_TOKEN");
+        const token = tokenOriginal?.trim();
+
+        if (token && /[\u0000-\u001F\u007F]/.test(token)) {
+          console.error(
+            "Access Token contém caracteres inválidos para um cabeçalho HTTP.",
+          );
+
+          return json(
+            { erro: "Configuração inválida do pagamento." },
+            500,
+          );
+        }
 
         if (!token) {
           console.error("Access Token do Mercado Pago não configurado.");
+
           return json(
             { erro: "Pagamento não configurado no servidor." },
             500,
@@ -139,6 +153,7 @@ export default {
             "Erro ao consultar pagamento:",
             buscaPagamentoError,
           );
+
           return json(
             { erro: "Não foi possível consultar o pagamento." },
             500,
