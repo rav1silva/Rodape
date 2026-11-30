@@ -9,11 +9,14 @@ Todos os caminhos abaixo são relativos a `rodape-app/rodape/`.
 1. [Arquitetura do front-end](#1-arquitetura-do-front-end)
 2. [Navegação e controle de acesso](#2-navegação-e-controle-de-acesso)
 3. [Offline-first e estado de rede](#3-offline-first-e-estado-de-rede)
-4. [Endpoints utilizados](#4-endpoints-utilizados)
-5. [APIs e serviços externos](#5-apis-e-serviços-externos)
-6. [Configuração e execução](#6-configuração-e-execução)
-7. [Testes](#7-testes)
-8. [Estado atual e pendências](#8-estado-atual-e-pendências)
+4. [Banco de dados e modelo relacional](#4-banco-de-dados-e-modelo-relacional)
+5. [Regras de negócio](#5-regras-de-negócio)
+6. [Endpoints utilizados](#6-endpoints-utilizados)
+7. [APIs e serviços externos](#7-apis-e-serviços-externos)
+8. [Configuração e execução](#8-configuração-e-execução)
+9. [Testes](#9-testes)
+10. [Estado atual e pendências](#10-estado-atual-e-pendências)
+11. [Glossário](#11-glossário)
 
 ---
 
@@ -158,9 +161,176 @@ Funcionamento do `DesejoService`:
 
 ---
 
-## 4. Endpoints utilizados
+## 4. Banco de dados e modelo relacional
 
-### 4.1 Supabase — tabelas (PostgREST)
+O banco é PostgreSQL gerenciado pelo Supabase. O diagrama abaixo foi montado a partir dos campos que os modelos do app (`lib/models/`) leem e gravam. Por isso é um **modelo lógico**: colunas que o app não usa podem existir no banco sem aparecer aqui. Para uma especificação física exata, confira o schema vigente no painel do Supabase.
+
+```mermaid
+erDiagram
+    profiles ||--o{ exemplares : "é dono (dono_id)"
+    profiles ||--o{ desejos : "deseja (user_id)"
+    profiles ||--o{ pedidos : "solicita (solicitante_id)"
+    profiles ||--o{ pedidos : "recebe pedido (destinatario_id)"
+    profiles ||--o{ creditos : "movimenta (user_id)"
+    profiles ||--o{ notificacoes : "recebe (user_id)"
+    livros ||--o{ exemplares : "tem cópias (livro_id)"
+    livros ||--o{ desejos : "é desejado (livro_id)"
+    exemplares ||--o{ fotos_exemplares : "tem fotos (exemplar_id)"
+    exemplares ||--o{ pedidos : "é pedido (exemplar_id)"
+    rodas |o--o{ pedidos : "agrupa (roda_id)"
+
+    profiles {
+        uuid id PK
+        uuid auth_user_id "auth.users"
+        text nome
+        text sobrenome
+        text telefone "único (só dígitos)"
+        text cep
+        text rua
+        text numero
+        text complemento
+        float latitude
+        float longitude
+        text localizacao_origem "gps | cep"
+        int saldo_credito
+        date validade_credito
+        numeric frete_maximo
+        bool aceita_uber
+        bool aceita_transportadora
+        int entregues
+        int recebidos
+        int rodas
+        timestamptz created_at
+    }
+    livros {
+        uuid id PK
+        text isbn
+        text titulo
+        text autor
+        text descricao
+        text capa_url
+        text cor_lombada
+    }
+    exemplares {
+        uuid id PK
+        uuid livro_id FK
+        uuid dono_id FK
+        text estado_conservacao
+        text status "disponivel | reservado | caminho | entregue"
+        int maos
+        int creditos "custo; padrão 1"
+        float distancia
+        numeric frete
+    }
+    fotos_exemplares {
+        uuid id PK
+        uuid exemplar_id FK
+        text url "bucket fotos-exemplares"
+        timestamptz created_at
+    }
+    desejos {
+        uuid id PK "gerado no aparelho"
+        uuid user_id FK
+        uuid livro_id FK
+        int posicao
+    }
+    pedidos {
+        uuid id PK
+        uuid exemplar_id FK
+        uuid solicitante_id FK
+        uuid destinatario_id FK
+        uuid roda_id FK
+        text status "pendente | aceito | a_caminho | entregue | cancelado"
+        int creditos_reservados
+        numeric frete
+        text modalidade_entrega "uber | transportadora"
+        text status_pagamento
+        date previsao_entrega
+        text nota
+        timestamptz created_at
+    }
+    creditos {
+        uuid id PK
+        uuid user_id FK
+        int valor "+ ganho / - uso"
+        text descricao
+        timestamptz created_at
+    }
+    notificacoes {
+        uuid id PK
+        uuid user_id FK
+        text tipo
+        text titulo
+        text mensagem
+        bool urgente
+        bool lida
+        text icone
+        text cor
+        timestamptz created_at
+    }
+    rodas {
+        uuid id PK
+        text status
+    }
+```
+
+### 4.1 Entidades
+
+| Tabela | Papel | Observações |
+|---|---|---|
+| `profiles` | Perfil do usuário | Ligado ao Supabase Auth por `auth_user_id`. Guarda endereço (CEP, rua, número, complemento), coordenadas e a origem da localização (`gps` ou `cep`), além do saldo de créditos, do frete máximo e das modalidades de entrega aceitas. O telefone é único, comparando só os dígitos (índice da migration `telefone_disponivel`). |
+| `livros` | Catálogo bibliográfico | Uma linha por obra (ISBN). Compartilhado por todos os usuários. |
+| `exemplares` | Cópia física individual | Pertence a um dono e a um livro. Guarda o estado de conservação, o status no fluxo de troca, a contagem de mãos e o custo em créditos. |
+| `fotos_exemplares` | Fotos de uma cópia | Várias por exemplar. O arquivo fica no bucket público `fotos-exemplares` e a tabela guarda a URL pública. |
+| `desejos` | Lista de desejos | Um livro por usuário, com `posicao` para a ordem. O `id` é gerado no aparelho por causa da sincronização offline. |
+| `pedidos` | Solicitação de um exemplar | Liga o exemplar, quem pediu (`solicitante_id`) e o dono (`destinatario_id`). Guarda os créditos reservados, o frete e a modalidade de entrega. |
+| `creditos` | Histórico de créditos | Lançamentos exibidos no Perfil. |
+| `notificacoes` | Avisos ao usuário | Criadas pelo banco (por exemplo, em `criar_pedido`). O app lista e marca como lidas. |
+| `rodas` | Agrupamento de pedidos | Referenciada por `pedidos.roda_id`. O fluxo de rodas ainda não foi portado para o app. |
+
+As tabelas locais (SQLite) e o estado da assinatura (por enquanto no `SharedPreferences`, pelo gateway simulado) não fazem parte deste banco; veja as seções 3 e 2.
+
+---
+
+## 5. Regras de negócio
+
+### 5.1 Créditos
+
+- **1 crédito por exemplar.** O custo fica em `exemplares.creditos`, com padrão 1.
+- **Ganhar:** quem entrega um livro a quem pediu ganha +1 crédito quando a entrega é concluída.
+- **Usar:** `criar_pedido` confere o saldo (`profiles.saldo_credito`) e reserva o custo em `pedidos.creditos_reservados`.
+- **Devolver:** `cancelar_pedido` devolve o crédito reservado.
+- O histórico fica em `creditos`.
+- Os créditos não têm valor em dinheiro. O que é cobrado em dinheiro é a **assinatura** do app (seção 2); o frete é pago por quem resgata, fora do app.
+
+### 5.2 Pedidos e disponibilidade
+
+- Só é possível pedir um exemplar `disponivel`, de outro usuário, com uma modalidade de entrega que o dono aceite (`aceita_uber` / `aceita_transportadora`). Tudo isso é validado dentro de `criar_pedido`.
+- Ao criar o pedido, o exemplar passa para `reservado`, e o dono e o solicitante recebem uma notificação.
+- O pedido segue `pendente` → `aceito` → `a_caminho` → `entregue` pela função `avancar_pedido`, ou vai para `cancelado` por `cancelar_pedido`.
+- O pedido aponta para uma **cópia específica**: o usuário escolhe o exemplar, não só o título.
+
+### 5.3 Apresentação
+
+| Tela | Regra |
+|---|---|
+| Início | Os livros desejados são agrupados por título. A "próxima ação" avisa quando um livro da lista está disponível por perto. |
+| Perto de você | Cada exemplar disponível aparece individualmente, mesmo com várias cópias do mesmo título. Filtros: **Só minha lista**, **Até 3 km** e **Bom ou melhor** (conservação bom, excelente ou novo). O serviço também aceita filtrar por frete máximo. |
+| Estante | Todos os exemplares do usuário aparecem individualmente. |
+| Lista de desejos | Cada título aparece uma vez. Ao abrir um título, o usuário escolhe entre as cópias disponíveis (dono, conservação, distância, frete e fotos) e o pedido vai para a cópia escolhida. |
+| Fotos do exemplar | Miniaturas com galeria em tela cheia. Sem fotos, mostra "Este exemplar não tem fotos."; falhas de carregamento são tratadas. |
+
+### 5.4 Cadastro
+
+- Login por e-mail e senha, com confirmação por e-mail.
+- Endereço: CEP (BrasilAPI) ou GPS (com geocodificação reversa). **Rua** e **número** são obrigatórios; complemento é opcional.
+- O telefone não pode estar em uso por outra conta. Isso é conferido antes do `signUp`, de novo após a confirmação do e-mail e antes de gravar o perfil; o índice único no banco é a garantia final.
+
+---
+
+## 6. Endpoints utilizados
+
+### 6.1 Supabase — tabelas (PostgREST)
 
 | Tabela | Operações | Onde |
 |---|---|---|
@@ -173,7 +343,7 @@ Funcionamento do `DesejoService`:
 | `creditos` | select (histórico) | `credito_service.dart` |
 | `notificacoes` | select, update (marcar como lidas) | `notificacao_service.dart` |
 
-### 4.2 Supabase — funções SQL (RPC)
+### 6.2 Supabase — funções SQL (RPC)
 
 | Função | Parâmetros | O que faz |
 |---|---|---|
@@ -184,7 +354,7 @@ Funcionamento do `DesejoService`:
 
 `cancelar_pedido` e `avancar_pedido` existem no banco do projeto, mas suas definições **não estão versionadas** em `supabase/migrations/`.
 
-### 4.3 Supabase — Auth, Storage, Realtime e Edge Functions
+### 6.3 Supabase — Auth, Storage, Realtime e Edge Functions
 
 | Recurso | Uso |
 |---|---|
@@ -195,7 +365,7 @@ Funcionamento do `DesejoService`:
 | Edge Function `gerenciar-pedido` | `supabase/functions/gerenciar-pedido/index.ts` (Deno). Recebe `POST { acao, pedido_id }`, com `acao` em `aceitar`, `recusar`, `enviar` ou `confirmar_entrega`. Hoje é um **esqueleto**: valida a entrada, exige a chave *secret* e responde sem alterar o banco. O app não a chama; os pedidos avançam pelas RPCs acima. |
 | `criar-pagamento`, `webhook-mercadopago`, `cancelar-pedido` | Declaradas em `supabase/config.toml`, mas **sem código** no repositório. |
 
-### 4.4 Backend de assinaturas (contrato previsto)
+### 6.4 Backend de assinaturas (contrato previsto)
 
 Com `MP_MODO=api`, o `MercadoPagoGateway` espera um backend em `ASSINATURA_API_URL` (pensado como a Edge Function `assinaturas`), autenticado com o JWT do Supabase:
 
@@ -210,7 +380,7 @@ O backend guarda o *Access Token* do Mercado Pago e recebe os webhooks. O contra
 
 ---
 
-## 5. APIs e serviços externos
+## 7. APIs e serviços externos
 
 | Serviço | Endpoint | Uso |
 |---|---|---|
@@ -235,7 +405,7 @@ O backend guarda o *Access Token* do Mercado Pago e recebe os webhooks. O contra
 
 ---
 
-## 6. Configuração e execução
+## 8. Configuração e execução
 
 Crie `rodape-app/rodape/.env`. Ele já está no `.gitignore`; **nunca** versione as chaves.
 
@@ -265,7 +435,7 @@ flutter build web --release
 
 ---
 
-## 7. Testes
+## 9. Testes
 
 | Arquivo | Cobertura |
 |---|---|
@@ -275,7 +445,7 @@ flutter build web --release
 
 ---
 
-## 8. Estado atual e pendências
+## 10. Estado atual e pendências
 
 **Simulado hoje:**
 - pagamento da assinatura (gateway mock);
@@ -296,3 +466,21 @@ flutter build web --release
 3. Implementar o backend de assinaturas: *preapproval* no Mercado Pago, Pix Automático, webhooks e aviso antes da 1ª cobrança. Depois, ativar `MP_MODO=api`.
 4. Integrar uma API de entregas (Uber ou Mercado Livre) para calcular o frete e fazer as entregas.
 5. Completar ou remover `gerenciar-pedido` e as funções declaradas sem código no `config.toml`.
+6. Versionar as políticas de RLS das tabelas e do bucket `fotos-exemplares`, que hoje existem só no painel do Supabase.
+
+---
+
+## 11. Glossário
+
+| Termo | Significado |
+|---|---|
+| Livro | A obra (título/ISBN). Um livro pode ter vários exemplares. |
+| Exemplar | Uma cópia física específica, de um dono. |
+| Mãos | Quantas pessoas já tiveram aquele exemplar; aparece no carimbo (azul até a 4ª, vermelho da 5ª em diante). |
+| Crédito | Unidade interna de troca: 1 crédito resgata 1 exemplar. Não tem valor em dinheiro. |
+| Pedido | Solicitação de um exemplar específico por um usuário. |
+| Frete | Custo do transporte, pago por quem resgata. O app não cobra nem processa o frete. |
+| Modalidade de entrega | Como o livro chega: `uber` ou `transportadora`. |
+| Assinatura | Pagamento mensal ou anual que libera o uso do app, com 30 dias de teste. |
+| RLS | *Row Level Security*: políticas do Postgres/Supabase que controlam quem acessa cada linha. |
+| RPC | Função SQL chamada pelo app via `supabase.rpc(...)`. |
