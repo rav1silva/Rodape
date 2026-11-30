@@ -430,7 +430,7 @@ flutter build web --release
 
 **Simulador de pagamento** (`MockPagamentoGateway`):
 - o estado fica no `SharedPreferences`;
-- o Pix é autorizado sozinho após 12 s;
+- o Pix fica pendente até tocar em "Já autorizei no banco", que ativa a assinatura;
 - os nomes de titular `OTHE`, `FUND` e `CALL` simulam cartão recusado.
 
 ---

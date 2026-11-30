@@ -35,6 +35,7 @@ O projeto possui materiais para apresentação e demonstração do conceito da a
 1. [Telas do Aplicativo](https://github.com/rav1silva/Rodape/blob/main/Rodape%20-%20Telas%20do%20App%20v2%20%28offline%29.html)
 2. [Pitch do Projeto](pitch.pdf)
 3. [Documentação Técnica](docs/documentacao-tecnica.md)
+4. [Documentação Completa (PDF)](docs/Rodape-Documentacao.pdf)
 
 Os materiais estão disponíveis no repositório do projeto.
 

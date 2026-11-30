@@ -183,6 +183,16 @@ class MercadoPagoGateway implements PagamentoGateway {
     );
   }
 
+  /// No Mercado Pago quem confirma é o banco (webhook no backend); aqui o
+  /// botão só reconsulta o status.
+  @override
+  Future<Assinatura?> confirmarPix({
+    required String usuarioId,
+    required String assinaturaId,
+  }) {
+    return obterAssinatura(usuarioId);
+  }
+
   @override
   Future<Assinatura?> cancelar({
     required String usuarioId,

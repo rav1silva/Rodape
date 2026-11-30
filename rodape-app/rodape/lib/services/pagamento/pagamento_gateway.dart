@@ -73,6 +73,14 @@ abstract class PagamentoGateway {
     required bool comTeste,
   });
 
+  /// A pessoa disse que já autorizou o Pix no banco ("Já autorizei no
+  /// banco"). Devolve a assinatura como está depois disso: ativa se a
+  /// autorização foi confirmada, ou ainda [StatusAssinatura.pendente].
+  Future<Assinatura?> confirmarPix({
+    required String usuarioId,
+    required String assinaturaId,
+  });
+
   /// Cancela a renovação. O acesso segue até o fim do período vigente.
   Future<Assinatura?> cancelar({
     required String usuarioId,

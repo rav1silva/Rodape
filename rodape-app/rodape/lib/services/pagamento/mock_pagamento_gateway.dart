@@ -16,11 +16,10 @@ import 'pagamento_gateway.dart';
 /// - nome impresso `FUND` → saldo insuficiente;
 /// - nome impresso `CALL` → banco pede autorização;
 /// - qualquer outro nome → aprovado.
-/// O Pix Automático é autorizado sozinho [_tempoAutorizacaoPix] depois de
-/// gerado, simulando a pessoa confirmando no app do banco.
+/// O Pix Automático fica pendente até a pessoa tocar em "Já autorizei no
+/// banco" ([confirmarPix]), que simula a confirmação do banco.
 class MockPagamentoGateway implements PagamentoGateway {
   static const _latencia = Duration(milliseconds: 900);
-  static const _tempoAutorizacaoPix = Duration(seconds: 12);
   static const _validadePix = Duration(minutes: 30);
 
   static String _chaveAssinatura(String uid) => 'mock_mp_assinatura_$uid';
@@ -109,32 +108,18 @@ class MockPagamentoGateway implements PagamentoGateway {
     var assinatura = mapa == null ? null : Assinatura.fromMap(mapa);
     final agora = DateTime.now();
 
-    // Pix aguardando o banco: "autoriza" sozinho depois de alguns segundos.
+    // Pix aguardando o banco: só é autorizado por [confirmarPix].
     final pix = await _lerJson(_chavePixPendente(usuarioId));
     Assinatura? pendente;
     if (pix != null) {
       pendente = Assinatura.fromMap(
         Map<String, dynamic>.from(pix['assinatura'] as Map),
       );
-      final autorizarEm = DateTime.tryParse(pix['autorizar_em'].toString());
       final expiraEm = DateTime.tryParse(pix['expira_em'].toString());
 
       if (expiraEm != null && agora.isAfter(expiraEm)) {
         await _removerPixPendente(usuarioId);
         pendente = null;
-      } else if (autorizarEm != null && agora.isAfter(autorizarEm)) {
-        final comTeste = pix['com_teste'] == true;
-        assinatura = _autorizada(
-          id: pendente.id,
-          plano: pendente.plano,
-          forma: FormaPagamento.pix,
-          comTeste: comTeste,
-        );
-        if (comTeste) await _marcarTesteUsado(usuarioId);
-        await _salvar(usuarioId, assinatura);
-        await _removerPixPendente(usuarioId);
-        pendente = null;
-        debugPrint('[MOCK MP] Pix Automático autorizado: ${assinatura.id}');
       }
     }
 
@@ -263,7 +248,6 @@ class MockPagamentoGateway implements PagamentoGateway {
       jsonEncode({
         'assinatura': pendente.toMap(),
         'com_teste': comTeste,
-        'autorizar_em': agora.add(_tempoAutorizacaoPix).toIso8601String(),
         'expira_em': agora.add(_validadePix).toIso8601String(),
       }),
     );
@@ -275,13 +259,57 @@ class MockPagamentoGateway implements PagamentoGateway {
         '5204000053039865406${valor.length.toString().padLeft(2, '0')}$valor'
         '5802BR5907RODAPE6009SAO PAULO62070503***6304${_random.nextInt(0xFFFF).toRadixString(16).toUpperCase().padLeft(4, '0')}';
 
-    debugPrint('[MOCK MP] Pix Automático gerado: $id (autoriza em ${_tempoAutorizacaoPix.inSeconds}s)');
+    debugPrint('[MOCK MP] Pix Automático gerado: $id (aguardando "Já autorizei no banco")');
 
     return AutorizacaoPix(
       assinaturaId: id,
       copiaECola: copiaECola,
       expiraEm: agora.add(_validadePix),
     );
+  }
+
+  @override
+  Future<Assinatura?> confirmarPix({
+    required String usuarioId,
+    required String assinaturaId,
+  }) async {
+    await Future<void>.delayed(_latencia);
+
+    final pix = await _lerJson(_chavePixPendente(usuarioId));
+    if (pix == null) {
+      // Já confirmado antes (ou expirado): devolve o estado atual.
+      return obterAssinatura(usuarioId);
+    }
+
+    final pendente = Assinatura.fromMap(
+      Map<String, dynamic>.from(pix['assinatura'] as Map),
+    );
+    final expiraEm = DateTime.tryParse(pix['expira_em'].toString());
+    if (pendente.id != assinaturaId) {
+      throw const PagamentoException(
+        'Este código Pix foi substituído. Use o código mais recente.',
+      );
+    }
+    if (expiraEm != null && DateTime.now().isAfter(expiraEm)) {
+      await _removerPixPendente(usuarioId);
+      throw const PagamentoException(
+        'O código Pix expirou. Gere um novo código.',
+        codigo: 'pix_expirado',
+      );
+    }
+
+    final comTeste = pix['com_teste'] == true;
+    final assinatura = _autorizada(
+      id: pendente.id,
+      plano: pendente.plano,
+      forma: FormaPagamento.pix,
+      comTeste: comTeste,
+    );
+    if (comTeste) await _marcarTesteUsado(usuarioId);
+    await _salvar(usuarioId, assinatura);
+    await _removerPixPendente(usuarioId);
+    debugPrint('[MOCK MP] Pix Automático autorizado: ${assinatura.id}');
+    return assinatura;
   }
 
   @override

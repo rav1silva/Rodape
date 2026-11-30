@@ -160,6 +160,51 @@ void main() {
       expect(atual.acessoLiberado(), isTrue);
     });
 
+    test('Pix só ativa ao confirmar "Já autorizei no banco"', () async {
+      final gw = MockPagamentoGateway();
+      final pix = await gw.iniciarPixAutomatico(
+        usuarioId: 'u1',
+        email: 'a@b.c',
+        plano: PlanoAssinatura.mensal,
+        comTeste: true,
+      );
+
+      final antes = (await gw.obterAssinatura('u1'))!;
+      expect(antes.status, StatusAssinatura.pendente);
+      expect(antes.acessoLiberado(), isFalse);
+
+      final ativa = (await gw.confirmarPix(
+        usuarioId: 'u1',
+        assinaturaId: pix.assinaturaId,
+      ))!;
+      expect(ativa.id, pix.assinaturaId);
+      expect(ativa.status, StatusAssinatura.teste);
+      expect(ativa.acessoLiberado(), isTrue);
+      expect(await gw.testeJaUtilizado('u1'), isTrue);
+      expect((await gw.obterAssinatura('u1'))!.id, pix.assinaturaId);
+    });
+
+    test('confirmar Pix antigo após gerar outro é recusado', () async {
+      final gw = MockPagamentoGateway();
+      final antigo = await gw.iniciarPixAutomatico(
+        usuarioId: 'u1',
+        email: 'a@b.c',
+        plano: PlanoAssinatura.mensal,
+        comTeste: true,
+      );
+      await gw.iniciarPixAutomatico(
+        usuarioId: 'u1',
+        email: 'a@b.c',
+        plano: PlanoAssinatura.mensal,
+        comTeste: true,
+      );
+
+      expect(
+        () => gw.confirmarPix(usuarioId: 'u1', assinaturaId: antigo.assinaturaId),
+        throwsA(isA<PagamentoException>()),
+      );
+    });
+
     test('cancelar mantém acesso e remove próxima cobrança', () async {
       final gw = MockPagamentoGateway();
       final token = await gw.tokenizarCartao(_cartaoVisaTeste);

@@ -37,6 +37,7 @@ class _PixScreenState extends State<PixScreen> with WidgetsBindingObserver {
   String? _erro;
   bool _gerando = true;
   bool _consultando = false;
+  bool _confirmando = false;
   bool _concluido = false;
 
   Timer? _relogio;
@@ -154,14 +155,37 @@ class _PixScreenState extends State<PixScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Confirma a autorização do Pix e, se aceita, ativa a assinatura.
   Future<void> _jaAutorizei() async {
-    final ok = await _consultar();
-    if (!mounted || ok) return;
-    RodapeNotification.show(
-      context,
-      'O banco ainda não confirmou. Esta tela atualiza sozinha.',
-      tipo: RodapeNotificationType.aviso,
-    );
+    final pix = _pix;
+    if (pix == null || _confirmando || _concluido) return;
+    setState(() => _confirmando = true);
+    try {
+      final assinatura = await AssinaturaService.confirmarPix(pix.assinaturaId);
+      if (!mounted) return;
+      if (assinatura != null &&
+          assinatura.id == pix.assinaturaId &&
+          assinatura.acessoLiberado()) {
+        _concluir(assinatura);
+        return;
+      }
+      RodapeNotification.show(
+        context,
+        'O banco ainda não confirmou. Esta tela atualiza sozinha.',
+        tipo: RodapeNotificationType.aviso,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      RodapeNotification.show(
+        context,
+        e is PagamentoException
+            ? e.mensagem
+            : 'Não foi possível confirmar agora. Tente de novo.',
+        tipo: RodapeNotificationType.erro,
+      );
+    } finally {
+      if (mounted && !_concluido) setState(() => _confirmando = false);
+    }
   }
 
   String _formatarRestante(Duration d) {
@@ -321,9 +345,9 @@ class _PixScreenState extends State<PixScreen> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 8),
                   RodapeButton(
-                    label: 'Já autorizei no banco',
+                    label: _confirmando ? 'Confirmando…' : 'Já autorizei no banco',
                     variant: RodapeButtonVariant.quiet,
-                    onPressed: _pix == null ? null : _jaAutorizei,
+                    onPressed: _pix == null || _confirmando ? null : _jaAutorizei,
                   ),
                 ],
               ],

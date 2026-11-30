@@ -87,6 +87,19 @@ class AssinaturaService {
     );
   }
 
+  /// "Já autorizei no banco": confirma o Pix e atualiza o acesso.
+  static Future<Assinatura?> confirmarPix(String assinaturaId) async {
+    final uid = _exigirUsuario();
+    final assinatura = await _gateway.confirmarPix(
+      usuarioId: uid,
+      assinaturaId: assinaturaId,
+    );
+    if (assinatura != null) {
+      _aplicar(assinatura);
+    }
+    return assinatura;
+  }
+
   static Future<Assinatura?> cancelar() async {
     final uid = _exigirUsuario();
     final assinatura = atual;
