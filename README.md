@@ -34,6 +34,7 @@ O projeto possui materiais para apresentação e demonstração do conceito da a
 
 1. [Telas do Aplicativo](https://github.com/rav1silva/Rodape/blob/main/Rodape%20-%20Telas%20do%20App%20v2%20%28offline%29.html)
 2. [Pitch do Projeto](pitch.pdf)
+3. [Documentação Técnica](docs/documentacao-tecnica.md)
 
 Os materiais estão disponíveis no repositório do projeto.
 
@@ -88,6 +89,7 @@ O repositório reúne o pitch de apresentação, materiais de fluxo/telas e o ap
 * **Apresentação e materiais de apoio**: `README.md`, `pitch.pdf` e `Rodape - Telas do App v2 (offline).html` na raiz do repositório (links na seção Apresentação).
 * **Aplicativo (`rodape-app/rodape`)**: projeto Flutter (`pubspec.yaml`, `lib/`) estruturado em `screens/`, `widgets/`, `models/`, `services/`, `helpers/`, `data/`, `theme/` e `extensions/`, com suporte a múltiplas plataformas (`android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/`).
 * **Backend / Supabase (`rodape-app/rodape/supabase`)**: configuração em `config.toml`, migrações SQL em `migrations/` e Edge Function em `functions/gerenciar-pedido/index.ts`.
+* **Documentação técnica**: arquitetura, endpoints, APIs e configuração em [`docs/documentacao-tecnica.md`](docs/documentacao-tecnica.md).
 
 ## 6. Como Contribuir
 
