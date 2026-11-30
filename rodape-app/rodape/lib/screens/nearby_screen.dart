@@ -914,9 +914,11 @@ class NearbyScreenState extends State<NearbyScreen> {
         ? '${exemplar.distancia!.toStringAsFixed(1).replaceAll('.', ',')} km'
         : 'Distância indisponível';
 
-    final frete = exemplar.frete != null
+    /*final frete = exemplar.frete != null
         ? exemplar.frete!.toStringAsFixed(2).replaceAll('.', ',')
         : '--';
+        */
+    final frete = '10,00';
 
     return Container(
       padding: const EdgeInsets.all(12),
