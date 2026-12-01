@@ -17,8 +17,8 @@ class Profile {
     required this.freteMaximo,
     this.createdAt,
     this.validadeCredito,
-    this.aceitaUber = false,
-    this.aceitaTransportadora = false,
+    this.aceitaUber = true,
+    this.aceitaTransportadora = true,
     this.latitude,
     this.longitude,
     this.localizacaoOrigem,
@@ -52,8 +52,8 @@ class Profile {
   DateTime? validadeCredito;
 
   // Preferências de entrega
-  bool aceitaUber = false;
-  bool aceitaTransportadora = false;
+  bool aceitaUber = true;
+  bool aceitaTransportadora = true;
 
   // Localização do usuário
   double? latitude;
@@ -103,8 +103,8 @@ class Profile {
     validadeCredito: DateTime.tryParse(
       map["validade_credito"]?.toString() ?? "",
     ),
-    aceitaUber: map["aceita_uber"] as bool? ?? false,
-    aceitaTransportadora: map["aceita_transportadora"] as bool? ?? false,
+    aceitaUber: map["aceita_uber"] as bool? ?? true,
+    aceitaTransportadora: map["aceita_transportadora"] as bool? ?? true,
     latitude: (map["latitude"] as num?)?.toDouble(),
     longitude: (map["longitude"] as num?)?.toDouble(),
     localizacaoOrigem: map["localizacao_origem"]?.toString(),
