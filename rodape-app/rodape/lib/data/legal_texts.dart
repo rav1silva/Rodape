@@ -1,3 +1,4 @@
+
 class LegalTexts {
   static const termos = <(String, String)>[
     ('1. O que é o Rodapé',
@@ -18,17 +19,17 @@ class LegalTexts {
 
   static const privacidade = <(String, String)>[
     ('1. Dados que coletamos',
-        'Nome, sobrenome, telefone, CEP, lista de desejos, livros da sua estante, pedidos, extrato de créditos e notificações.'),
+        'Nome, sobrenome, CPF, telefone, CEP, lista de desejos, livros da sua estante, pedidos, extrato de créditos e notificações.'),
     ('2. Para que usamos',
-        'Calcular distância e frete, encontrar livros perto de você, fechar rodas de troca, permitir seu login por SMS e avisar sobre pedidos.'),
+        'Usamos seus dados para calcular distância e frete, encontrar livros perto de você, organizar as rodas de troca, permitir seu acesso à conta, identificar o titular do cadastro e evitar cadastros duplicados.'),
     ('3. Com quem compartilhamos',
-        'Outras pessoas veem seu nome e a inicial do sobrenome. O endereço completo e o telefone só são usados quando há uma entrega de verdade.'),
+        'Outras pessoas veem seu nome e a inicial do sobrenome. Seu CPF não é exibido publicamente nem disponibilizado a outros usuários. O endereço completo e o telefone só são usados quando há uma entrega de verdade.'),
     ('4. Onde ficam os dados',
-        'No servidor do app (Supabase) e, para funcionar sem internet, uma cópia da sua lista de desejos e do catálogo de livros fica salva no seu aparelho.'),
+        'No servidor do app (Supabase) e, para funcionar sem internet, uma cópia da sua lista de desejos e do catálogo de livros fica salva no seu aparelho. O CPF fica armazenado separadamente, com acesso restrito.'),
     ('5. Seus direitos',
-        'Pela LGPD você pode pedir acesso, correção ou exclusão dos seus dados, e encerrar sua conta quando quiser.'),
+        'Pela LGPD você pode pedir acesso, correção ou exclusão dos seus dados, conforme a legislação aplicável, e encerrar sua conta quando quiser.'),
     ('6. Por quanto tempo',
-        'Guardamos seus dados enquanto sua conta existir. Ao excluir a conta, os dados pessoais são removidos.'),
+        'Guardamos seus dados enquanto sua conta existir, respeitando obrigações legais de retenção. Ao excluir a conta, os dados pessoais são removidos quando não houver obrigação legal de mantê-los.'),
     ('7. Dúvidas',
         'Fale com a equipe do Rodapé pelo próprio aplicativo.'),
   ];
