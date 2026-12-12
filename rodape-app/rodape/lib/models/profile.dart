@@ -1,3 +1,4 @@
+
 import 'package:rodape/models/livro.dart';
 
 class Profile {
@@ -36,6 +37,7 @@ class Profile {
   String nome = "";
   String sobrenome = "";
   String cep = "";
+  
 
   String rua = "";
   String numero = "";
@@ -51,11 +53,9 @@ class Profile {
   DateTime? createdAt;
   DateTime? validadeCredito;
 
-  // Preferências de entrega
   bool aceitaUber = true;
   bool aceitaTransportadora = true;
 
-  // Localização do usuário
   double? latitude;
   double? longitude;
   String? localizacaoOrigem;
@@ -67,6 +67,7 @@ class Profile {
       "sobrenome": sobrenome,
       "telefone": telefone,
       "cep": cep,
+      
       "rua": rua,
       "numero": numero,
       "complemento": complemento,
@@ -91,6 +92,7 @@ class Profile {
     sobrenome: map["sobrenome"] ?? "",
     telefone: map["telefone"] ?? "",
     cep: map["cep"] ?? "",
+   
     rua: map["rua"] ?? "",
     numero: map["numero"] ?? "",
     complemento: map["complemento"] ?? "",

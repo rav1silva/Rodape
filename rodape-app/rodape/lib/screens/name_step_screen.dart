@@ -1,6 +1,10 @@
 
+
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:rodape/data/legal_texts.dart';
+import 'package:rodape/helpers/cpf_validator.dart';
 import 'package:rodape/models/desejo.dart';
 import 'package:rodape/models/onboarding_args.dart';
 import 'package:rodape/services/auth_service.dart';
@@ -32,6 +36,7 @@ class NameStepScreen extends StatefulWidget {
 class _NameStepScreenState extends State<NameStepScreen> {
   final _nomeController = TextEditingController();
   final _sobrenomeController = TextEditingController();
+  final _cpfController = TextEditingController();
 
   bool _salvando = false;
   bool _aceitouTermos = false;
@@ -39,7 +44,8 @@ class _NameStepScreenState extends State<NameStepScreen> {
 
   bool get _valido =>
       _nomeController.text.trim().isNotEmpty &&
-      _sobrenomeController.text.trim().isNotEmpty;
+      _sobrenomeController.text.trim().isNotEmpty &&
+      CpfValidator.validar(_cpfController.text);
 
   bool get _documentosAceitos =>
       _aceitouTermos && _aceitouPrivacidade;
@@ -48,6 +54,7 @@ class _NameStepScreenState extends State<NameStepScreen> {
   void dispose() {
     _nomeController.dispose();
     _sobrenomeController.dispose();
+    _cpfController.dispose();
     super.dispose();
   }
 
@@ -87,15 +94,24 @@ class _NameStepScreenState extends State<NameStepScreen> {
       return;
     }
 
-    if (!_valido || _salvando) return;
+    if (!_valido || _salvando) {
+      if (!CpfValidator.validar(_cpfController.text)) {
+        RodapeNotification.show(
+          context,
+          'Informe um CPF válido.',
+          tipo: RodapeNotificationType.aviso,
+        );
+      }
+      return;
+    }
 
     setState(() => _salvando = true);
 
     final nome = _nomeController.text.trim();
     final sobrenome = _sobrenomeController.text.trim();
+    final cpf = CpfValidator.apenasDigitos(_cpfController.text);
 
     try {
-      // Confirma que existe uma sessão real no Supabase.
       final usuarioAutenticado =
           Supabase.instance.client.auth.currentUser;
 
@@ -105,16 +121,12 @@ class _NameStepScreenState extends State<NameStepScreen> {
         );
       }
 
-      // Prepara os dados do perfil.
       ProfileService.registerModel
         ..authUserId = usuarioAutenticado.id
         ..telefone = widget.telefone
         ..nome = nome
         ..sobrenome = sobrenome;
 
-      // Telefone repetido não avança: confere de novo antes de criar o
-      // perfil (cobre quem chegou aqui reabrindo o app pelo link do e-mail
-      // e quem teve o número tomado por outro cadastro no meio do fluxo).
       if (!await ProfileService.telefoneDisponivel(widget.telefone)) {
         if (!mounted) return;
         setState(() => _salvando = false);
@@ -122,9 +134,13 @@ class _NameStepScreenState extends State<NameStepScreen> {
         return;
       }
 
-      // ETAPA 1 - Criar perfil no banco.
-      debugPrint('[CADASTRO] Criando perfil...');
+      // Salva o CPF na tabela privada, separado do perfil público.
+      await ProfileService.salvarCpf(
+        authUserId: usuarioAutenticado.id,
+        cpf: cpf,
+      );
 
+      // Cria o perfil somente depois de salvar o CPF.
       final perfil = await ProfileService.cadastrarUsuario();
 
       if (perfil == null || perfil.id == null || perfil.id!.isEmpty) {
@@ -133,9 +149,6 @@ class _NameStepScreenState extends State<NameStepScreen> {
 
       AuthService.loggedUser = perfil;
 
-      debugPrint('[CADASTRO] Perfil criado.');
-
-      // ETAPAS 2, 3 e 4 - Processar desejos sem apagar listas vazias.
       final livrosSelecionados = ProfileService.registerModel.livros;
 
       if (livrosSelecionados.isNotEmpty) {
@@ -149,14 +162,10 @@ class _NameStepScreenState extends State<NameStepScreen> {
             )
             .toList();
 
-        // Substitui os desejos somente quando há uma nova seleção.
         await DesejoService.removerDesejos(perfil);
         await DesejoService.adicionarDesejos(listaDesejos);
       }
 
-      debugPrint('[CADASTRO] Desejos processados.');
-
-      // ETAPA 5 - Marcar cadastro concluído.
       await HelperPref.setOnboardingDone(true);
 
       if (!mounted) return;
@@ -172,20 +181,30 @@ class _NameStepScreenState extends State<NameStepScreen> {
         ),
       );
     } catch (e, stackTrace) {
-      debugPrint('[CADASTRO] Erro: $e');
+      // Não registrar dados pessoais nos logs.
+      debugPrint('[CADASTRO] Não foi possível concluir o cadastro.');
       debugPrint('[CADASTRO] StackTrace: $stackTrace');
 
       if (!mounted) return;
 
       setState(() => _salvando = false);
 
-      // Outro cadastro usou o mesmo telefone entre a checagem e o insert
-      // (barrado pelo índice único, quando a migration estiver aplicada).
       if (ProfileService.isTelefoneDuplicado(e)) {
         _telefoneEmUso();
         return;
       }
 
+if (e is PostgrestException &&
+    e.code == '23505' &&
+    e.message.toLowerCase().contains('profile_private_cpf_key')) {
+  RodapeNotification.show(
+    context,
+    'Este CPF já está cadastrado em outra conta.',
+    tipo: RodapeNotificationType.erro,
+    duracao: const Duration(seconds: 5),
+  );
+  return;
+}
       RodapeNotification.show(
         context,
         'Não foi possível concluir o cadastro. Tente novamente.',
@@ -195,7 +214,6 @@ class _NameStepScreenState extends State<NameStepScreen> {
     }
   }
 
-  /// Telefone já pertence a outro perfil: volta para trocar o número.
   void _telefoneEmUso() {
     RodapeNotification.show(
       context,
@@ -208,8 +226,6 @@ class _NameStepScreenState extends State<NameStepScreen> {
     if (nav.canPop()) {
       nav.pop();
     } else {
-      // Chegou aqui direto (app reaberto pelo link): a tela de acesso
-      // detecta a conta sem perfil e pede outro telefone.
       nav.pushNamedAndRemoveUntil(
         '/phone',
         (_) => false,
@@ -301,6 +317,24 @@ class _NameStepScreenState extends State<NameStepScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 18),
+                  RodapeTextField(
+                    label: 'CPF',
+                    controller: _cpfController,
+                    hintText: '000.000.000-00',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [_CpfInputFormatter()],
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'O CPF será armazenado separadamente dos dados '
+                    'do seu perfil público.',
+                    style: AppTextStyles.sans(
+                      fontSize: 12,
+                      color: AppColors.ink700,
+                    ),
                   ),
                   const SizedBox(height: 18),
                   PublicProfileBadge(
@@ -395,6 +429,37 @@ class _NameStepScreenState extends State<NameStepScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CpfInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+
+    final limited = digits.length > 11
+        ? digits.substring(0, 11)
+        : digits;
+
+    final buffer = StringBuffer();
+
+    for (var i = 0; i < limited.length; i++) {
+      if (i == 3 || i == 6) buffer.write('.');
+      if (i == 9) buffer.write('-');
+      buffer.write(limited[i]);
+    }
+
+    final formatted = buffer.toString();
+
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(
+        offset: formatted.length,
       ),
     );
   }

@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-
+import 'package:rodape/helpers/cpf_validator.dart';
 import 'package:rodape/models/profile.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -222,4 +222,24 @@ class ProfileService {
 
     return Profile.fromMap(resultado);
   }
+
+  static Future<void> salvarCpf({
+    required String authUserId,
+    required String cpf,
+  }) async {
+    final numeros = cpf.replaceAll(RegExp(r'\D'), '');
+
+    if (!CpfValidator.validar(numeros)) {
+      throw Exception('CPF inválido.');
+    }
+
+    await _db.from('profile_private').upsert(
+      {
+        'user_id': authUserId,
+        'cpf': numeros,
+      },
+      onConflict: 'user_id',
+    );
+  }
+
 }
