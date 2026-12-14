@@ -53,12 +53,15 @@ O projeto possui materiais para apresentação e demonstração do conceito da a
 4. [Documentação Completa (PDF)](docs/Rodape-Documentacao.pdf)
 5. [Roteiro da publi com criadora de conteúdo](https://claude.ai/artifact/MYvtq6ayDoPcJtcuEjWuTb)
 6. [Divulgação: posts do Instagram e cartaz](#divulgação)
+7. [Apresentação de Divulgação e Monetização (PPTX)](docs/divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx)
 
 Os materiais estão disponíveis no repositório do projeto.
 
 ## Divulgação
 
 Peças de divulgação do Rodapé: três posts para o Instagram (formato 4:5) e um cartaz impresso com QR code para baixar o app.
+
+O modelo de assinatura, a precificação, a margem por assinante e a estratégia de publicidade (públicos, canais e criativos) estão na [apresentação de divulgação e monetização](docs/divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx).
 
 ### Posts do Instagram
 
@@ -91,7 +94,7 @@ O Rodapé resolve a troca de livros físicos por meio de um sistema de **crédit
 
 Ao entregar um livro a quem pediu, o usuário ganha **+1 crédito**; ao resgatar um exemplar disponível no seu raio, utiliza **1 crédito** e paga o **frete** do trajeto. Assim, o mesmo exemplar segue circulando de mão em mão ("1ª mão", "2ª mão", …) sem exigir que uma troca feche para a próxima acontecer.
 
-O acesso ao aplicativo é por **assinatura** (R$ 14,90/mês ou R$ 149,00/ano), com **30 dias de teste grátis** na primeira assinatura de cada conta.
+O acesso ao aplicativo é por **assinatura** (R$ 7,90/mês ou R$ 59,90/ano, o equivalente a R$ 4,99/mês), com **30 dias de teste grátis** na primeira assinatura de cada conta.
 
 ## 3. Funcionalidades e Arquitetura do App
 

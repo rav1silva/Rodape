@@ -125,7 +125,7 @@ Estados usados no banco:
 
 - **Rota inicial:** `rotaInicialPelaSessao()` lê a sessão do Supabase. Sem sessão, abre a abertura. Com sessão mas sem perfil, retoma em `/name`. Com perfil, sincroniza a assinatura e abre `/home`.
 - **Confirmação de e-mail:** o link abre o app pelo esquema `com.example.rodape://login-callback/`. O deep linking nativo do Flutter fica desligado para que a URL não seja empilhada como rota. A tela de cadastro conclui sozinha: ela escuta `onAuthStateChange` e reconfere a confirmação a cada 15 s.
-- **Assinatura:** `AssinaturaGate` envolve `/home`. Sem teste ativo ou assinatura em dia, mostra `AssinaturaScreen` no lugar do app, e reconsulta o status quando o app volta do segundo plano. O acesso fica liberado com status `teste` ou `ativa`, ou com `cancelada` até a data paga (`acessoAte`). O teste é de 30 dias, um por conta. Os planos são mensal (R$ 14,90) e anual (R$ 149,00).
+- **Assinatura:** `AssinaturaGate` envolve `/home`. Sem teste ativo ou assinatura em dia, mostra `AssinaturaScreen` no lugar do app, e reconsulta o status quando o app volta do segundo plano. O acesso fica liberado com status `teste` ou `ativa`, ou com `cancelada` até a data paga (`acessoAte`). O teste é de 30 dias, um por conta. Os planos são mensal (R$ 7,90) e anual (R$ 59,90, o equivalente a R$ 4,99/mês).
 
 ---
 

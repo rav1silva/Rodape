@@ -37,14 +37,14 @@ class PlanoAssinatura {
   static const mensal = PlanoAssinatura(
     id: 'rodape-mensal',
     nome: 'Assinatura mensal',
-    valor: 14.90,
+    valor: 7.90,
     frequenciaMeses: 1,
   );
 
   static const anualPlano = PlanoAssinatura(
     id: 'rodape-anual',
     nome: 'Assinatura anual',
-    valor: 149.00,
+    valor: 59.90,
     frequenciaMeses: 12,
   );
 

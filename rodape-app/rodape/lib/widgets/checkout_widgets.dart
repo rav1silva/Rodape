@@ -6,7 +6,7 @@ import '../theme/app_text_styles.dart';
 
 /// Peças compartilhadas pelas telas de assinatura/checkout.
 
-/// `R$ 14,90`.
+/// `R$ 7,90`.
 String formatarReais(double valor) {
   final partes = valor.toStringAsFixed(2).split('.');
   final inteiro = partes[0].replaceAllMapped(

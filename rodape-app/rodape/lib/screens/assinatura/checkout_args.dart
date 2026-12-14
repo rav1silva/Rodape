@@ -19,5 +19,5 @@ class CheckoutArgs {
   final PlanoAssinatura plano;
 }
 
-/// Texto "R$ 14,90/mês" / "R$ 149,00/ano" de um plano.
+/// Texto "R$ 7,90/mês" / "R$ 59,90/ano" de um plano.
 String sufixoCiclo(PlanoAssinatura plano) => plano.anual ? 'ano' : 'mês';
