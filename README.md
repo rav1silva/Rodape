@@ -10,7 +10,7 @@
 
 > ### Teste o app no seu dispositivo Android
 >
-> **[Baixar o APK do Rodapé](https://github.com/rav1silva/Rodape/releases/latest/download/app-release.apk)**
+> **[Baixar o APK do Rodapé v1.0.2](https://github.com/rav1silva/Rodape/releases/download/v1.0.2/app-release.apk)**
 >
 > 1. Abra o link acima no celular Android e baixe o arquivo `app-release.apk`.
 > 2. Toque no arquivo baixado e, se o Android pedir, permita **instalar apps de fontes desconhecidas** para o navegador ou o gerenciador de arquivos.
