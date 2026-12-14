@@ -51,8 +51,26 @@ O projeto possui materiais para apresentação e demonstração do conceito da a
 2. [Pitch do Projeto](pitch.pdf)
 3. [Documentação Técnica](docs/documentacao-tecnica.md)
 4. [Documentação Completa (PDF)](docs/Rodape-Documentacao.pdf)
+5. [Roteiro da publi com criadora de conteúdo](https://claude.ai/artifact/MYvtq6ayDoPcJtcuEjWuTb)
+6. [Divulgação: posts do Instagram e cartaz](#divulgação)
 
 Os materiais estão disponíveis no repositório do projeto.
+
+## Divulgação
+
+Peças de divulgação do Rodapé: três posts para o Instagram (formato 4:5) e um cartaz impresso com QR code para baixar o app.
+
+### Posts do Instagram
+
+| Sua estante já pagou o próximo livro | Passe adiante. Pegue outro. | Você vê o livro antes de pedir |
+| :---: | :---: | :---: |
+| <img src="docs/divulgacao/post-estante-pagou.png" alt="Post: Sua estante já pagou o próximo livro" width="280"> | <img src="docs/divulgacao/post-como-funciona.png" alt="Post: Passe adiante. Pegue outro." width="280"> | <img src="docs/divulgacao/post-ficha-do-exemplar.png" alt="Post: Você vê o livro antes de pedir" width="280"> |
+
+### Cartaz
+
+<img src="docs/divulgacao/cartaz.png" alt="Cartaz: Todo livro merece outro leitor" width="420">
+
+[Cartaz em alta resolução](docs/divulgacao/cartaz.png)
 
 ## 1. O Problema
 
