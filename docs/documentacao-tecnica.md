@@ -2,6 +2,8 @@
 
 Visão técnica do aplicativo: como o código está organizado, quais endpoints e serviços externos ele usa e o que ainda é simulado. Para a visão do produto, veja o [README](../README.md).
 
+O Rodapé é um app de economia circular de livros físicos: *todo livro merece outro leitor*. A seção [5.6](#56-economia-circular-no-modelo-de-dados) mostra como o modelo de dados sustenta essa circulação e a liga às ODS 4, 10 e 12.
+
 Todos os caminhos abaixo são relativos a `rodape-app/rodape/`.
 
 ## Sumário
@@ -342,6 +344,20 @@ Os planos estão em `models/assinatura.dart` (`PlanoAssinatura.mensal` e `PlanoA
 - **Fora da conta:** impostos (Simples Nacional, a partir de 6%) e a taxa de 15% das lojas, caso a assinatura seja vendida dentro do app pela Apple ou pelo Google.
 
 A justificativa dos preços, a projeção de receita e a estratégia de divulgação estão no [README](../README.md#21-modelo-de-assinatura-e-precificação) e na [apresentação de divulgação e monetização](divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx).
+
+### 5.6 Economia circular no modelo de dados
+
+O Rodapé aplica a economia circular à leitura. O lema é *todo livro merece outro leitor*: cada exemplar físico deve continuar circulando em vez de parar na estante. O código sustenta isso de cinco formas:
+
+| Princípio | Como o app implementa |
+|---|---|
+| Reuso, não compra nova | O catálogo vem só dos `exemplares` cadastrados pelos usuários (ISBN pelo `isbn_scanner_screen.dart`). Não há estoque próprio nem venda de livro novo. |
+| Cópia rastreada individualmente | O pedido aponta para uma cópia específica (seção 5.2). Cada exemplar tem dono, estado de conservação, fotos e histórico próprios. |
+| Contagem de mãos | `exemplares` guarda quantos leitores já tiveram aquela cópia. O `carimbo_stamp.dart` exibe o número: azul até a 4ª mão, vermelho da 5ª em diante. |
+| Corrente contínua | O crédito (seção 5.1) separa o ato de entregar do ato de resgatar. O exemplar segue adiante sem depender de uma troca que feche dos dois lados. |
+| Circulação local | O filtro **Até 3 km** e a ordenação por distância priorizam exemplares próximos, o que encurta a entrega. |
+
+**ODS atendidas.** A contagem de mãos é o indicador direto da **ODS 12** (Meta 12.5, reuso). O acesso a partir de R$ 4,99/mês, sem compra de livro novo, apoia a **ODS 10** (Meta 10.2) e a **ODS 4** (acesso à leitura). Uma próxima etapa é agregar essa contagem em métricas de impacto: exemplares reaproveitados e média de leitores por cópia. O apelo completo está no [README](../README.md#4-economia-circular-todo-livro-merece-outro-leitor).
 
 ---
 

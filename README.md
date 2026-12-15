@@ -8,6 +8,8 @@
 
 **"Passe adiante. Resgate quando quiser."**
 
+*Todo livro merece outro leitor.* O Rodapé é economia circular aplicada à leitura: o livro que você terminou continua circulando, em vez de parar na estante. ([Economia circular e ODS](#4-economia-circular-todo-livro-merece-outro-leitor))
+
 > ### Siga o Rodapé no Instagram
 >
 > **[@rodape_app](https://www.instagram.com/rodape_app/)** — novidades, posts de lançamento e o vídeo de divulgação do app.
@@ -162,17 +164,34 @@ Com base no modo offline e na estrutura do repositório (`rodape-app/rodape`), o
 * **Lista de desejos offline-first e sincronização com Supabase**: a interface lê e grava no armazenamento local (catálogo de livros, lista de desejos e fila de alterações pendentes), permitindo adicionar ou remover desejos sem conexão. Quando há internet — ou automaticamente ao reconectar —, a fila é enviada em ordem: um item por vez, com ID fixo para evitar duplicidade se a requisição cair no meio, removendo da fila os itens recebidos pelo servidor e atualizando a lista oficial quando a fila não mudou durante o envio.
 * **Perfil, notificações e termos**: área para consultar dados do perfil, notificações, configurações, termos legais e o interesse de outros usuários nos livros anunciados.
 
-## 4. Objetivos Futuros
+## 4. Economia circular: todo livro merece outro leitor
+
+No modelo linear, o livro é comprado, lido uma vez e fica parado na estante. O Rodapé fecha esse ciclo: cada exemplar físico que já existe volta a circular. Assim, o mesmo livro atende vários leitores, sem que seja preciso imprimir um novo.
+
+O app foi desenhado em torno desse ciclo:
+
+* **Reuso no lugar de compra nova**: o catálogo é formado só pelos livros que os usuários já têm em casa. O Rodapé não vende livro novo e não tem estoque próprio.
+* **Corrente contínua, sem troca direta**: o crédito separa o ato de passar adiante do ato de resgatar. O livro segue para quem quer ler agora, sem esperar uma troca que feche dos dois lados.
+* **Circulação local**: a busca prioriza exemplares próximos (até 3 km), o que encurta o trajeto da entrega.
+* **Vida útil cuidada**: estado de conservação em escala fixa e fotos reais de cada exemplar, para o livro chegar como esperado e continuar circulando.
+
+### Apelo às ODS da Agenda 2030 da ONU
+
+O Rodapé conecta a economia circular de livros físicos a três Objetivos de Desenvolvimento Sustentável:
+
+* **ODS 12 (Meta 12.5 – Consumo e Produção Responsáveis)**: reduzir substancialmente a geração de resíduos por meio da prevenção, redução, reciclagem e reuso. Cada nova mão de um exemplar é um livro reaproveitado em vez de um novo produzido. O indicador de **contagem de mãos** mede isso no próprio produto.
+* **ODS 10 (Meta 10.2 – Redução das Desigualdades)**: promover a inclusão de todos. Com o preço médio do livro em R$ 51,56, o acesso à leitura costuma depender do poder de compra. No Rodapé, a partir de R$ 4,99/mês, o próximo livro é pago com o que já está na estante.
+* **ODS 4 (Educação de Qualidade)**: ampliar o acesso à leitura e à aprendizagem. Mais títulos circulando significa mais volume e diversidade de leitura para estudantes, clubes do livro e leitores frequentes.
+
+**Faça parte da corrente.** Aquele livro que você já leu pode ser o próximo de alguém, e o próximo que você vai ler já pode estar na estante de outra pessoa. Passe adiante: todo livro merece outro leitor.
+
+## 5. Objetivos Futuros
 
 O Rodapé busca facilitar a vida dos seus usuários integrando-se efetivamente a uma API de entregas, como a da **Uber** ou do **Mercado Livre**, para calcular o frete e fazer as entregas dos livros, e ligando o checkout da assinatura à API real do **Mercado Pago**.
 
-Além disso, o Rodapé busca conectar a economia circular de livros físicos a metas da Agenda 2030 da ONU, com foco em reuso e ampliação de acesso:
+Também está nos planos medir o impacto da [economia circular](#4-economia-circular-todo-livro-merece-outro-leitor) com a contagem de mãos: total de exemplares reaproveitados e média de leitores por cópia, como indicadores da ODS 12.
 
-* **ODS 12 (Meta 12.5 – Consumo e Produção Responsáveis)**: incentiva a prevenção, a redução e o reuso ao fazer a mesma unidade física circular entre vários leitores — acompanhada diretamente pelo indicador de **contagem de mãos** no produto.
-* **ODS 10 (Meta 10.2 – Redução das Desigualdades)**: ajuda a desvincular o acesso à leitura do poder de compra imediato frente ao preço médio de varejo.
-* **ODS 4 (Educação de Qualidade)**: amplia o volume e a diversidade de leitura para quem já lê, com receita vinda da assinatura e não da venda de livros novos (coleta e entrega são terceirizadas e o frete é pago por quem resgata).
-
-## 5. Estrutura do Repositório e Materiais
+## 6. Estrutura do Repositório e Materiais
 
 O repositório reúne o pitch de apresentação, materiais de fluxo/telas e o aplicativo multiplataforma em Flutter com backend e funções no Supabase:
 
@@ -183,7 +202,7 @@ O repositório reúne o pitch de apresentação, materiais de fluxo/telas e o ap
 * **Backend / Supabase (`rodape-app/rodape/supabase`)**: configuração em `config.toml`, migrações SQL em `migrations/` e Edge Function em `functions/gerenciar-pedido/index.ts`.
 * **Documentação técnica**: arquitetura, modelo do banco de dados, regras de negócio, endpoints, APIs e configuração em [`docs/documentacao-tecnica.md`](docs/documentacao-tecnica.md).
 
-## 6. Como Contribuir
+## 7. Como Contribuir
 
 Se você tem interesse em acompanhar ou colaborar com o Rodapé, explore o código e os materiais do projeto, abra uma **Issue** para relatar bugs ou sugerir melhorias, ou envie um **Pull Request** com suas contribuições.
 
