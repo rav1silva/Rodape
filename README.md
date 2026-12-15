@@ -157,10 +157,11 @@ Detalhes e fontes das premissas (tarifas do Mercado Pago, custo do Supabase, imp
 Com base no modo offline e na estrutura do repositório (`rodape-app/rodape`), o Rodapé reúne as seguintes experiências e componentes técnicos:
 
 * **Acesso, verificação de conta e onboarding**: cadastro e login por e-mail e senha com link de confirmação (Supabase Auth), etapas de cadastro (CEP, descoberta de livros próximos, telefone — um por conta — e nome) e aceite dos termos, com a identidade visual e o ícone do app.
-* **Assinatura e checkout**: o app só abre durante o teste ou com a assinatura em dia; pagamento por Pix Automático ou cartão de crédito, e cancelamento em Configurações › Assinatura. Hoje o pagamento é simulado no app, já estruturado para a API do Mercado Pago.
+* **Assinatura e checkout**: o app só abre durante o teste ou com a assinatura em dia; pagamento por Pix Automático ou cartão de crédito, e cancelamento em Configurações › Assinatura. Hoje o pagamento da assinatura é simulado no app, já estruturado para a API do Mercado Pago (o frete, abaixo, já usa o Mercado Pago).
 * **Descoberta e busca por proximidade**: tela inicial e busca de exemplares próximos (como títulos em até 3 km), com filtros de distância, estado de conservação e limite de frete, além de visualização detalhada de livros e exemplares.
 * **Cadastro de livros por código de barras (ISBN)**: permite cadastrar livros da estante e disponibilizá-los via leitura de código de barras (`isbn_scanner_screen.dart`), gerenciando a estante e acompanhando pedidos feitos ou recebidos.
 * **Sistema de créditos sem rodas**: ganho de **+1 crédito** ao entregar um livro (sem custo de envio para quem passa adiante, pois quem resgata paga o frete) e uso de **1 crédito + frete** ao resgatar um exemplar quando quiser, escolhendo a modalidade de entrega (Uber ou transportadora).
+* **Checkout do frete pelo Mercado Pago**: ao resgatar, o app abre o checkout do Mercado Pago para pagar o frete, que pode ser retomado em Meus pedidos. A confirmação chega por webhook, e cancelar um pedido cancela também o pagamento antes de devolver o crédito. Hoje roda no ambiente de teste (sandbox), com frete fixo de R$ 10,00 para demonstração.
 * **Lista de desejos offline-first e sincronização com Supabase**: a interface lê e grava no armazenamento local (catálogo de livros, lista de desejos e fila de alterações pendentes), permitindo adicionar ou remover desejos sem conexão. Quando há internet — ou automaticamente ao reconectar —, a fila é enviada em ordem: um item por vez, com ID fixo para evitar duplicidade se a requisição cair no meio, removendo da fila os itens recebidos pelo servidor e atualizando a lista oficial quando a fila não mudou durante o envio.
 * **Perfil, notificações e termos**: área para consultar dados do perfil, notificações, configurações, termos legais e o interesse de outros usuários nos livros anunciados.
 
@@ -187,7 +188,7 @@ O Rodapé conecta a economia circular de livros físicos a três Objetivos de De
 
 ## 5. Objetivos Futuros
 
-O Rodapé busca facilitar a vida dos seus usuários integrando-se efetivamente a uma API de entregas, como a da **Uber** ou do **Mercado Livre**, para calcular o frete e fazer as entregas dos livros, e ligando o checkout da assinatura à API real do **Mercado Pago**.
+O Rodapé busca facilitar a vida dos seus usuários integrando-se efetivamente a uma API de entregas, como a da **Uber** ou do **Mercado Livre**, para calcular o frete real (hoje fixo em R$ 10,00) e fazer as entregas dos livros. Também estão nos planos levar o checkout do frete, já integrado ao **Mercado Pago** em ambiente de teste, para produção, e ligar o checkout da assinatura à mesma API.
 
 Também está nos planos medir o impacto da [economia circular](#4-economia-circular-todo-livro-merece-outro-leitor) com a contagem de mãos: total de exemplares reaproveitados e média de leitores por cópia, como indicadores da ODS 12.
 

@@ -86,7 +86,7 @@ Estados usados no banco:
 | `services/livro_service.dart` | Busca do livro por ISBN (catálogo próprio, depois a Edge Function `consultar-livro`) e procura de capa em fontes externas. |
 | `services/exemplar_service.dart` | Cadastro, edição e remoção de exemplares, busca de exemplares próximos e fotos (Storage). |
 | `services/estante_service.dart` | `EstanteStore`: estante e pedidos do usuário com cache local, prazo máximo por busca e atualização em tempo real (Realtime). |
-| `services/pedido_service.dart` | Criar, cancelar e avançar pedidos via funções SQL (RPC). |
+| `services/pedido_service.dart` | Criar e avançar pedidos via funções SQL (RPC); abrir ou retomar o checkout do frete (`criar-pagamento`), cancelar pedidos (`cancelar-pedido`) e ler o status do pagamento em `pagamentos`. |
 | `services/desejo_service.dart` | Lista de desejos *offline-first* com fila de sincronização. |
 | `services/credito_service.dart` | Histórico de créditos. |
 | `services/notificacao_service.dart` | Listar notificações e marcar todas como lidas. |
@@ -180,6 +180,7 @@ erDiagram
     exemplares ||--o{ fotos_exemplares : "tem fotos (exemplar_id)"
     exemplares ||--o{ pedidos : "é pedido (exemplar_id)"
     rodas |o--o{ pedidos : "agrupa (roda_id)"
+    pedidos ||--o{ pagamentos : "frete pago por (pedido_id)"
 
     profiles {
         uuid id PK
@@ -274,6 +275,17 @@ erDiagram
         uuid id PK
         text status
     }
+    pagamentos {
+        uuid id PK
+        uuid pedido_id FK
+        text provedor "mercado_pago"
+        numeric valor
+        text status "pendente | aprovado | recusado"
+        text provedor_pagamento_id "id da Order"
+        text referencia_externa
+        text checkout_url
+        timestamptz updated_at
+    }
 ```
 
 ### 4.1 Entidades
@@ -288,6 +300,7 @@ erDiagram
 | `pedidos` | Solicitação de um exemplar | Liga o exemplar, quem pediu (`solicitante_id`) e o dono (`destinatario_id`). Guarda os créditos reservados, o frete e a modalidade de entrega. |
 | `creditos` | Histórico de créditos | Lançamentos exibidos no Perfil. |
 | `notificacoes` | Avisos ao usuário | Criadas pelo banco (por exemplo, em `criar_pedido`). O app lista e marca como lidas. |
+| `pagamentos` | Pagamento do frete de um pedido | Uma tentativa por pedido no Mercado Pago: `valor`, `status` (`pendente`, `aprovado` ou `recusado`), `provedor` (`mercado_pago`), `provedor_pagamento_id` (id da Order), `referencia_externa` e `checkout_url`. Escrita só pelas Edge Functions (seção 6.4); o app apenas lê o status. **A definição não está versionada** em `supabase/migrations/`. |
 | `rodas` | Agrupamento de pedidos | Referenciada por `pedidos.roda_id`. O fluxo de rodas ainda não foi portado para o app. |
 
 As tabelas locais (SQLite) e o estado da assinatura (por enquanto no `SharedPreferences`, pelo gateway simulado) não fazem parte deste banco; veja as seções 3 e 2.
@@ -303,13 +316,15 @@ As tabelas locais (SQLite) e o estado da assinatura (por enquanto no `SharedPref
 - **Usar:** `criar_pedido` confere o saldo (`profiles.saldo_credito`) e reserva o custo em `pedidos.creditos_reservados`.
 - **Devolver:** `cancelar_pedido` devolve o crédito reservado.
 - O histórico fica em `creditos`.
-- Os créditos não têm valor em dinheiro. O que é cobrado em dinheiro é a **assinatura** do app (seção 2); o frete é pago por quem resgata, fora do app.
+- Os créditos não têm valor em dinheiro. O que é cobrado em dinheiro é a **assinatura** do app (seção 2) e o **frete**, pago por quem resgata pelo checkout do Mercado Pago (seção 6.4).
 
 ### 5.2 Pedidos e disponibilidade
 
 - Só é possível pedir um exemplar `disponivel`, de outro usuário, com uma modalidade de entrega que o dono aceite (`aceita_uber` / `aceita_transportadora`). Tudo isso é validado dentro de `criar_pedido`.
 - Ao criar o pedido, o exemplar passa para `reservado`, e o dono e o solicitante recebem uma notificação.
 - O pedido segue `pendente` → `aceito` → `a_caminho` → `entregue` pela função `avancar_pedido`, ou vai para `cancelado` por `cancelar_pedido`.
+- **Frete:** logo após criar o pedido, o app abre o checkout do Mercado Pago para pagar o frete (seção 6.4). Enquanto o pedido está `pendente`, o pagamento pode ser retomado em **Meus pedidos › Pagar frete / Retomar checkout**. Com o pagamento aprovado, o pedido mostra "Frete pago! Aguardando aceitação do dono.". O valor é fixo em **R$ 10,00** para demonstração (`v_frete` em `criar_pedido`, migration `20261130190000_frete_fixo_demo.sql`).
+- **Cancelamento com frete:** se o frete ainda não foi pago, a Order é cancelada no Mercado Pago e só então o crédito é devolvido. Se o frete já foi pago, o cancelamento é bloqueado até que o reembolso seja tratado.
 - O pedido aponta para uma **cópia específica**: o usuário escolhe o exemplar, não só o título.
 
 ### 5.3 Apresentação
@@ -338,9 +353,9 @@ Os planos estão em `models/assinatura.dart` (`PlanoAssinatura.mensal` e `PlanoA
 | Anual | `rodape-anual` | R$ 59,90 (R$ 4,99/mês) | à vista, a cada 12 meses |
 
 - **Teste grátis:** 30 dias, um por conta, na primeira assinatura.
-- **Frete:** fica fora da assinatura. Quem resgata paga o envio, e o Rodapé não lucra nem subsidia o frete.
+- **Frete:** fica fora da assinatura. Quem resgata paga o envio pelo checkout do Mercado Pago (seção 6.4), e o Rodapé não lucra nem subsidia o frete.
 - **Custos previstos por assinatura (~12%):** gateway de pagamento ~4% (Mercado Pago: Pix 0,99%; cartão de 3,99% a 4,98%, conforme o prazo de recebimento) e servidor ~8% (reserva para banco, fotos dos exemplares e back-end no Supabase). A margem operacional prevista é de 88%: R$ 6,95 por mês no plano mensal e R$ 52,71 no anual.
-- **Gateway:** um gateway com tarifa fixa por cobrança encarece demais o plano de R$ 7,90. Por isso a integração prevista é com o Mercado Pago (seção 6.4), que cobra só percentual.
+- **Gateway:** um gateway com tarifa fixa por cobrança encarece demais o plano de R$ 7,90. Por isso a integração escolhida é o Mercado Pago, que cobra só percentual: ela já está em uso no frete (seção 6.4) e prevista para a assinatura (seção 6.5).
 - **Fora da conta:** impostos (Simples Nacional, a partir de 6%) e a taxa de 15% das lojas, caso a assinatura seja vendida dentro do app pela Apple ou pelo Google.
 
 A justificativa dos preços, a projeção de receita e a estratégia de divulgação estão no [README](../README.md#21-modelo-de-assinatura-e-precificação) e na [apresentação de divulgação e monetização](divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx).
@@ -396,9 +411,34 @@ O Rodapé aplica a economia circular à leitura. O lema é *todo livro merece ou
 | Realtime | Canais `estante-<userId>` (tabela `pedidos`) e `wishlist-exemplares-<userId>` (novos exemplares de livros desejados). |
 | Edge Function `consultar-livro` | Chamada por `livro_service.dart` com `{ isbn }`. Consulta o Google Books e devolve `items`. **O código não está no repositório.** |
 | Edge Function `gerenciar-pedido` | `supabase/functions/gerenciar-pedido/index.ts` (Deno). Recebe `POST { acao, pedido_id }`, com `acao` em `aceitar`, `recusar`, `enviar` ou `confirmar_entrega`. Hoje é um **esqueleto**: valida a entrada, exige a chave *secret* e responde sem alterar o banco. O app não a chama; os pedidos avançam pelas RPCs acima. |
-| `criar-pagamento`, `webhook-mercadopago`, `cancelar-pedido` | Declaradas em `supabase/config.toml`, mas **sem código** no repositório. |
+| Edge Functions `criar-pagamento`, `webhook-mercadopago` e `cancelar-pedido` | Checkout do frete pelo Mercado Pago. Detalhadas na seção 6.4. |
 
-### 6.4 Backend de assinaturas (contrato previsto)
+### 6.4 Checkout do frete (Mercado Pago)
+
+O frete de cada pedido é cobrado por um checkout real do Mercado Pago, pela **API de Orders** (`/v1/orders`). Hoje ele roda **só no ambiente de teste (sandbox)**: as três funções recusam qualquer chamada se `MERCADOPAGO_ENVIRONMENT` não for `test`. O *Access Token* fica apenas nos *secrets* do Supabase, nunca no app.
+
+```
+App (nearby_screen)            Edge Functions                    Mercado Pago
+criar_pedido (RPC) ─┐
+                    └─► criar-pagamento ──POST /v1/orders──────► Order + checkout_url
+   abre checkout_url ◄── { checkout_url }
+   usuário paga ───────────────────────────────────────────────► processa
+                         webhook-mercadopago ◄── notificação ──── (assinada)
+                           GET /v1/orders/{id} ────────────────►
+                           confirmar_pagamento_webhook (RPC) → pagamentos.status = aprovado
+Meus pedidos › cancelar ► cancelar-pedido ──cancela a Order────► canceled
+                           cancelar_pedido (RPC) → devolve o crédito
+```
+
+| Função | Chamada por | O que faz |
+|---|---|---|
+| `criar-pagamento` | `PedidoService` (`functions.invoke`), com JWT do usuário (`verify_jwt = true`). Corpo: `{ pedido_id }`. | Confere se o pedido é do usuário e está `pendente` e se o frete é válido. Reaproveita a tentativa `pendente` existente (mesmo `checkout_url`) ou cria uma linha em `pagamentos`. Cria a Order "Frete do pedido Rodapé" com `X-Idempotency-Key` igual ao id do pagamento, grava `provedor_pagamento_id` e `checkout_url` e devolve `{ pagamento_id, checkout_url, reutilizado }`. Erros 4xx do Mercado Pago marcam a tentativa como `recusado`; erros 5xx e 429 mantêm a tentativa para reaproveitar a chave. |
+| `webhook-mercadopago` | Mercado Pago (`verify_jwt = false`). | Valida a assinatura `x-signature` (HMAC-SHA256 de `id`, `request-id` e `ts` com `MERCADOPAGO_WEBHOOK_SECRET`, comparada em tempo constante). Consulta a Order na API e confere se o valor total e o valor pago batem com o pagamento registrado. Só confirma quando a Order está `processed`, pela RPC `confirmar_pagamento_webhook` (transação SQL que também verifica se o pedido continua pendente e grava o método de pagamento). Notificações repetidas de um pagamento já aprovado são ignoradas. |
+| `cancelar-pedido` | `PedidoService`, com JWT do usuário. Corpo: `{ pedido_id }`. | Bloqueia o cancelamento se o frete já foi pago (reembolso ainda não implementado) ou se há tentativa sem id de Order. Se há Order, cancela primeiro no Mercado Pago e confirma o estado `canceled`. Só depois chama a RPC `cancelar_pedido`, que devolve o crédito. |
+
+A URL do webhook é cadastrada no painel do Mercado Pago (a Order não envia `notification_url`).
+
+### 6.5 Backend de assinaturas (contrato previsto)
 
 Com `MP_MODO=api`, o `MercadoPagoGateway` espera um backend em `ASSINATURA_API_URL` (pensado como a Edge Function `assinaturas`), autenticado com o JWT do Supabase:
 
@@ -409,7 +449,7 @@ Com `MP_MODO=api`, o `MercadoPagoGateway` espera um backend em `ASSINATURA_API_U
 | `POST /pix` | Inicia o Pix Automático e retorna o QR code e o código copia-e-cola. |
 | `POST /{id}/cancelar` | Cancela a assinatura. |
 
-O backend guarda o *Access Token* do Mercado Pago e recebe os webhooks. O contrato completo está documentado no topo de `lib/services/pagamento/mercado_pago_gateway.dart`. **Esse backend ainda não existe**; hoje o app usa o gateway simulado.
+O backend guarda o *Access Token* do Mercado Pago e recebe os webhooks. O contrato completo está documentado no topo de `lib/services/pagamento/mercado_pago_gateway.dart`. **Esse backend ainda não existe**; hoje a assinatura usa o gateway simulado. Ao contrário do frete (seção 6.4), que já usa o Mercado Pago de verdade em sandbox, a assinatura ainda não passa pelo Mercado Pago.
 
 ---
 
@@ -423,7 +463,8 @@ O backend guarda o *Access Token* do Mercado Pago e recebe os webhooks. O contra
 | **Google Books** | via Edge Function `consultar-livro`; capas em `https://books.google.com/books/content?vid=ISBN{isbn}&printsec=frontcover&img=1&zoom=1` | Dados do livro e capa. |
 | **Leitura** | `https://simpleset.leitura.com.br/capas/{isbn}.jpg` | Capa alternativa, testada com `HEAD`. |
 | **Open Library Covers** | `https://covers.openlibrary.org/b/isbn/{isbn}-L.jpg?default=false` | Última alternativa de capa. |
-| **Mercado Pago** | `POST https://api.mercadopago.com/v1/card_tokens?public_key=..`; `GET https://api.mercadopago.com/v1/payment_methods/search?bins=..` | Tokenização do cartão no aparelho e identificação da bandeira. Só no modo `api`. |
+| **Mercado Pago** | `POST https://api.mercadopago.com/v1/card_tokens?public_key=..`; `GET https://api.mercadopago.com/v1/payment_methods/search?bins=..` | Assinatura: tokenização do cartão no aparelho e identificação da bandeira. Só no modo `api`. |
+| **Mercado Pago (Orders)** | `POST https://api.mercadopago.com/v1/orders`; `GET /v1/orders/{id}`; cancelamento da Order | Checkout do frete, chamado só pelas Edge Functions (seção 6.4), em sandbox. |
 
 **Recursos do aparelho:**
 
@@ -461,7 +502,25 @@ flutter test
 flutter build web --release
 ```
 
-**Simulador de pagamento** (`MockPagamentoGateway`):
+**Secrets das Edge Functions** (no Supabase, em *Edge Functions › Secrets*, nunca no `.env` do app):
+
+```env
+MERCADOPAGO_ENVIRONMENT=test          # obrigatório; qualquer outro valor desliga o checkout
+MERCADOPAGO_ACCESS_TOKEN=<access token de teste do Mercado Pago>
+MERCADOPAGO_WEBHOOK_SECRET=<assinatura secreta do webhook>
+```
+
+`SUPABASE_URL` e a chave de serviço (`SUPABASE_SECRET_KEYS` ou `SUPABASE_SERVICE_ROLE_KEY`) já são fornecidas pelo Supabase. Para publicar as funções:
+
+```bash
+supabase functions deploy criar-pagamento
+supabase functions deploy webhook-mercadopago
+supabase functions deploy cancelar-pedido
+```
+
+Depois, cadastre a URL `https://<projeto>.supabase.co/functions/v1/webhook-mercadopago` nas notificações (webhooks) da aplicação de teste no painel do Mercado Pago. Para pagar no sandbox, use os cartões e usuários de teste do Mercado Pago.
+
+**Simulador de pagamento da assinatura** (`MockPagamentoGateway`):
 - o estado fica no `SharedPreferences`;
 - o Pix fica pendente até tocar em "Já autorizei no banco", que ativa a assinatura;
 - os nomes de titular `OTHE`, `FUND` e `CALL` simulam cartão recusado.
@@ -480,9 +539,12 @@ flutter build web --release
 
 ## 10. Estado atual e pendências
 
+**Integrado em sandbox:**
+- checkout do frete pelo Mercado Pago (API de Orders, webhook e cancelamento), só com `MERCADOPAGO_ENVIRONMENT=test`.
+
 **Simulado hoje:**
 - pagamento da assinatura (gateway mock);
-- cálculo de frete e entregas por Uber ou transportadora (só a escolha da modalidade é registrada);
+- valor do frete, fixo em R$ 10,00, e entregas por Uber ou transportadora (só a escolha da modalidade é registrada);
 - Edge Function `gerenciar-pedido` (esqueleto).
 
 **Código legado sem uso** (pode ser removido):
@@ -495,11 +557,12 @@ flutter build web --release
 
 **Pendências:**
 1. Aplicar no Supabase a migration `20261122000000_telefone_disponivel.sql`. Depois, restringir o RLS de `profiles`, que hoje pode ser lido sem login.
-2. Versionar em `supabase/migrations/` as funções `cancelar_pedido` e `avancar_pedido`, além da Edge Function `consultar-livro`.
+2. Versionar em `supabase/migrations/` a tabela `pagamentos`, as funções `cancelar_pedido`, `avancar_pedido` e `confirmar_pagamento_webhook`, além da Edge Function `consultar-livro`. Sem isso, um banco montado a partir do repositório não tem o checkout do frete.
 3. Implementar o backend de assinaturas: *preapproval* no Mercado Pago, Pix Automático, webhooks e aviso antes da 1ª cobrança. Depois, ativar `MP_MODO=api`.
-4. Integrar uma API de entregas (Uber ou Mercado Livre) para calcular o frete e fazer as entregas.
-5. Completar ou remover `gerenciar-pedido` e as funções declaradas sem código no `config.toml`.
+4. Integrar uma API de entregas (Uber ou Mercado Livre) para calcular o frete real, no lugar dos R$ 10,00 fixos, e fazer as entregas.
+5. Completar ou remover a Edge Function `gerenciar-pedido` (esqueleto).
 6. Versionar as políticas de RLS das tabelas e do bucket `fotos-exemplares`, que hoje existem só no painel do Supabase.
+7. Checkout do frete em produção: tratar o reembolso de frete já pago ao cancelar, revisar o fluxo com credenciais de produção e só então liberar um `MERCADOPAGO_ENVIRONMENT` diferente de `test`.
 
 ---
 
@@ -512,7 +575,8 @@ flutter build web --release
 | Mãos | Quantas pessoas já tiveram aquele exemplar; aparece no carimbo (azul até a 4ª, vermelho da 5ª em diante). |
 | Crédito | Unidade interna de troca: 1 crédito resgata 1 exemplar. Não tem valor em dinheiro. |
 | Pedido | Solicitação de um exemplar específico por um usuário. |
-| Frete | Custo do transporte, pago por quem resgata. O app não cobra nem processa o frete. |
+| Frete | Custo do transporte, pago por quem resgata pelo checkout do Mercado Pago (hoje fixo em R$ 10,00, em sandbox). |
+| Pagamento | Tentativa de pagamento do frete de um pedido (tabela `pagamentos`), ligada a uma Order do Mercado Pago. |
 | Modalidade de entrega | Como o livro chega: `uber` ou `transportadora`. |
 | Assinatura | Pagamento mensal ou anual que libera o uso do app, com 30 dias de teste. |
 | RLS | *Row Level Security*: políticas do Postgres/Supabase que controlam quem acessa cada linha. |
