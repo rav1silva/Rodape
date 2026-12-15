@@ -326,6 +326,23 @@ As tabelas locais (SQLite) e o estado da assinatura (por enquanto no `SharedPref
 - Endereço: CEP (BrasilAPI) ou GPS (com geocodificação reversa). **Rua** e **número** são obrigatórios; complemento é opcional.
 - O telefone não pode estar em uso por outra conta. Isso é conferido antes do `signUp`, de novo após a confirmação do e-mail e antes de gravar o perfil; o índice único no banco é a garantia final.
 
+### 5.5 Assinatura e precificação
+
+Os planos estão em `models/assinatura.dart` (`PlanoAssinatura.mensal` e `PlanoAssinatura.anualPlano`). A tela de planos calcula a partir desses valores o desconto do anual e o "equivale a R$ X/mês".
+
+| Plano | Id | Valor | Cobrança |
+|---|---|---|---|
+| Mensal | `rodape-mensal` | R$ 7,90 | a cada mês |
+| Anual | `rodape-anual` | R$ 59,90 (R$ 4,99/mês) | à vista, a cada 12 meses |
+
+- **Teste grátis:** 30 dias, um por conta, na primeira assinatura.
+- **Frete:** fica fora da assinatura. Quem resgata paga o envio, e o Rodapé não lucra nem subsidia o frete.
+- **Custos previstos por assinatura (~12%):** gateway de pagamento ~4% (Mercado Pago: Pix 0,99%; cartão de 3,99% a 4,98%, conforme o prazo de recebimento) e servidor ~8% (reserva para banco, fotos dos exemplares e back-end no Supabase). A margem operacional prevista é de 88%: R$ 6,95 por mês no plano mensal e R$ 52,71 no anual.
+- **Gateway:** um gateway com tarifa fixa por cobrança encarece demais o plano de R$ 7,90. Por isso a integração prevista é com o Mercado Pago (seção 6.4), que cobra só percentual.
+- **Fora da conta:** impostos (Simples Nacional, a partir de 6%) e a taxa de 15% das lojas, caso a assinatura seja vendida dentro do app pela Apple ou pelo Google.
+
+A justificativa dos preços, a projeção de receita e a estratégia de divulgação estão no [README](../README.md#21-modelo-de-assinatura-e-precificação) e na [apresentação de divulgação e monetização](divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx).
+
 ---
 
 ## 6. Endpoints utilizados

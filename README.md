@@ -8,6 +8,10 @@
 
 **"Passe adiante. Resgate quando quiser."**
 
+> ### Siga o Rodapé no Instagram
+>
+> **[@rodape_app](https://www.instagram.com/rodape_app/)** — novidades, posts de lançamento e o vídeo de divulgação do app.
+
 > ### Teste o app no seu dispositivo Android
 >
 > **[Baixar o APK do Rodapé v1.0.2](https://github.com/rav1silva/Rodape/releases/download/v1.0.2/app-release.apk)**
@@ -52,18 +56,42 @@ O projeto possui materiais para apresentação e demonstração do conceito da a
 3. [Documentação Técnica](docs/documentacao-tecnica.md)
 4. [Documentação Completa (PDF)](docs/Rodape-Documentacao.pdf)
 5. [Roteiro da publi com criadora de conteúdo](https://claude.ai/artifact/MYvtq6ayDoPcJtcuEjWuTb)
-6. [Divulgação: posts do Instagram e cartaz](#divulgação)
+6. [Divulgação: vídeo, posts do Instagram e cartaz](#divulgação)
 7. [Apresentação de Divulgação e Monetização (PPTX)](docs/divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx)
+8. [Vídeo de divulgação (MP4)](docs/divulgacao/video-divulgacao-rodape.mp4)
 
 Os materiais estão disponíveis no repositório do projeto.
 
 ## Divulgação
 
-Peças de divulgação do Rodapé: três posts para o Instagram (formato 4:5) e um cartaz impresso com QR code para baixar o app.
+Peças de divulgação do Rodapé: um vídeo, três posts para o Instagram (formato 4:5) e um cartaz impresso com QR code para baixar o app. A estratégia completa, junto com o modelo de assinatura, está na [apresentação de divulgação e monetização](docs/divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx).
 
-O modelo de assinatura, a precificação, a margem por assinante e a estratégia de publicidade (públicos, canais e criativos) estão na [apresentação de divulgação e monetização](docs/divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx).
+**Instagram oficial: [@rodape_app](https://www.instagram.com/rodape_app/)**
+
+### Estratégia de publicidade
+
+**Públicos principais**
+
+* **Estudantes**: buscam livros didáticos para estudar e leituras para relaxar.
+* **Leitores com pouca renda**: leem com frequência, mas não podem gastar muito comprando livros.
+* **Clubes do livro**: dependem da rotação mensal de títulos, que o Rodapé facilita.
+
+**Canais e mensagens-chave**
+
+| Canal | Abordagem | Mensagem-chave |
+| --- | --- | --- |
+| Instagram · Feed | Segmentação para universitários e Bookstagram | "Livro novo por R$ 55? Sua estante já pagou o próximo, a partir de R$ 4,99/mês." |
+| Instagram · Stories e Reels | Comparativo direto entre livraria e Rodapé | "12 livros por ano: livraria R$ 618/ano vs. Rodapé R$ 239/ano." |
+| Web · portais acadêmicos | Banners em sites de estudo e cursinhos | "Leu? Passa pra frente. Acervo circulando por menos de R$ 5/mês." |
+| Presencial · cartaz A3 | Murais de livrarias e sebos, faculdades, escolas e cursinhos, clubes de leitura, bibliotecas e cafés | "Todo livro merece outro leitor." O QR code leva ao download do app. |
+
+### Vídeo de divulgação
+
+[Assistir ao vídeo de divulgação do Rodapé (MP4)](docs/divulgacao/video-divulgacao-rodape.mp4)
 
 ### Posts do Instagram
+
+Três peças que contam a proposta em sequência: **o gancho** (preço e lógica do crédito), **o como** (cadastrar, ganhar crédito, escolher) e **a confiança** (fotos reais e estado de conservação do exemplar).
 
 | Sua estante já pagou o próximo livro | Passe adiante. Pegue outro. | Você vê o livro antes de pedir |
 | :---: | :---: | :---: |
@@ -96,6 +124,32 @@ Ao entregar um livro a quem pediu, o usuário ganha **+1 crédito**; ao resgatar
 
 O acesso ao aplicativo é por **assinatura** (R$ 7,90/mês ou R$ 59,90/ano, o equivalente a R$ 4,99/mês), com **30 dias de teste grátis** na primeira assinatura de cada conta.
 
+### 2.1 Modelo de assinatura e precificação
+
+O preço segue três referências: **microassinaturas** (ticket abaixo de R$ 10, sem plano grátis), o **modelo de frete do Mercado Livre** (quem recebe paga o envio) e um **ciclo de leitura de cerca de 45 dias**, que o plano anual dilui ao cobrir os meses sem troca. Os dois planos ficam abaixo das assinaturas que o público leitor já conhece:
+
+| Serviço / plano | Valor | Modelo logístico |
+| --- | --- | --- |
+| **Rodapé (anual)** | **R$ 59,90/ano (R$ 4,99/mês)** | Frete pago por quem resgata |
+| **Rodapé (mensal)** | **R$ 7,90/mês** | Sem lucro nem subsídio no frete |
+| Skoob Plus | R$ 9,90 avulso | 1 crédito por troca |
+| Spotify Universitário | R$ 12,90/mês | Streaming digital |
+| Kindle+ | R$ 24,90/mês | Sem frete físico |
+
+**Por que a margem é alta.** O Rodapé não tem custo de estoque (os usuários abastecem o catálogo), não subsidia frete (o assinante paga o envio direto) e recebe a assinatura antecipadamente, por Pix ou cartão.
+
+**Margem por assinante: 88%.** Dos R$ 7,90 do plano mensal sobram **R$ 6,95**, descontados o gateway de pagamento (~4%, R$ 0,32) e o servidor (~8%, R$ 0,63). No plano anual, sobram **R$ 52,71** dos R$ 59,90 pagos à vista. Ficam fora dessa conta: impostos (Simples Nacional, a partir de 6%), a taxa das lojas de apps (15% se a assinatura for vendida dentro do app), marketing, estornos e suporte.
+
+**Projeção anual**, com 60% dos assinantes no plano anual e 40% no mensal (ticket médio de R$ 73,86/ano):
+
+| Base ativa | Fase | Faturamento bruto | Custos tech + taxas (12%) | Lucro líquido/ano |
+| --- | --- | ---: | ---: | ---: |
+| 1.000 assinantes | Validação | R$ 73.860 | R$ 8.863 | R$ 64.997 |
+| 10.000 assinantes | Tração regional | R$ 738.600 | R$ 88.632 | R$ 649.968 |
+| 50.000 assinantes | Escala nacional | R$ 3.693.000 | R$ 443.160 | R$ 3.249.840 |
+
+Detalhes e fontes das premissas (tarifas do Mercado Pago, custo do Supabase, impostos) estão na [apresentação de divulgação e monetização](docs/divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx).
+
 ## 3. Funcionalidades e Arquitetura do App
 
 Com base no modo offline e na estrutura do repositório (`rodape-app/rodape`), o Rodapé reúne as seguintes experiências e componentes técnicos:
@@ -124,6 +178,7 @@ O repositório reúne o pitch de apresentação, materiais de fluxo/telas e o ap
 
 * **Repositório**: [github.com/rav1silva/Rodape](https://github.com/rav1silva/Rodape)
 * **Apresentação e materiais de apoio**: `README.md`, `pitch.pdf` e `Rodape - Telas do App v2 (offline).html` na raiz do repositório (links na seção Apresentação).
+* **Divulgação e monetização (`docs/divulgacao`)**: apresentação de assinatura e precificação (`.pptx`), vídeo de divulgação, posts do Instagram e cartaz.
 * **Aplicativo (`rodape-app/rodape`)**: projeto Flutter (`pubspec.yaml`, `lib/`) estruturado em `screens/`, `widgets/`, `models/`, `services/`, `helpers/`, `data/`, `theme/` e `extensions/`, com suporte a múltiplas plataformas (`android/`, `ios/`, `web/`, `windows/`, `macos/`, `linux/`).
 * **Backend / Supabase (`rodape-app/rodape/supabase`)**: configuração em `config.toml`, migrações SQL em `migrations/` e Edge Function em `functions/gerenciar-pedido/index.ts`.
 * **Documentação técnica**: arquitetura, modelo do banco de dados, regras de negócio, endpoints, APIs e configuração em [`docs/documentacao-tecnica.md`](docs/documentacao-tecnica.md).
