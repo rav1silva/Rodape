@@ -53,14 +53,11 @@ O Rodapé busca transformar livros que estão parados em estantes em novas oport
 
 O projeto possui materiais para apresentação e demonstração do conceito da aplicação.
 
-1. [Telas do Aplicativo](https://github.com/rav1silva/Rodape/blob/main/Rodape%20-%20Telas%20do%20App%20v2%20%28offline%29.html)
-2. [Pitch do Projeto](pitch.pdf)
-3. [Documentação Técnica](docs/documentacao-tecnica.md)
-4. [Documentação Completa (PDF)](docs/Rodape-Documentacao.pdf)
-5. [Roteiro da publi com criadora de conteúdo](https://claude.ai/artifact/MYvtq6ayDoPcJtcuEjWuTb)
-6. [Divulgação: vídeo, posts do Instagram e cartaz](#divulgação)
-7. [Apresentação de Divulgação e Monetização (PPTX)](docs/divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx)
-8. [Vídeo de divulgação (MP4)](docs/divulgacao/video-divulgacao-rodape.mp4)
+1. [Pitch do Projeto](pitch.pdf)
+2. [Documentação Completa (PDF)](docs/Rodape-Documentacao.pdf)
+3. [Divulgação: vídeo, posts do Instagram e cartaz](#divulgação)
+4. [Apresentação de Divulgação e Monetização (PPTX)](docs/divulgacao/Rodape_Modelo_de_Assinatura_e_Precificacao.pptx)
+5. [Vídeo de divulgação (MP4)](docs/divulgacao/video-divulgacao-rodape.mp4)
 
 Os materiais estão disponíveis no repositório do projeto.
 
