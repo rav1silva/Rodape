@@ -32,7 +32,7 @@
 ## Integrantes
 
 * Leonardo de Souza Fernandes
-* Lucas
+* Lucas Medeiros Bougleux
 * Ravi Dornelas e Silva
 
 ## Orientadores
