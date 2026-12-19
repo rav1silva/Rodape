@@ -119,7 +119,7 @@ Nosso objetivo é destravar o acervo parado por meio de uma corrente contínua d
 
 O Rodapé resolve a troca de livros físicos por meio de um sistema de **créditos** e **sincronização offline-first**, desvinculando o ato de passar um livro adiante do ato de resgatar outro.
 
-Ao entregar um livro a quem pediu, o usuário ganha **+1 crédito**; ao resgatar um exemplar disponível no seu raio, utiliza **1 crédito** e paga o **frete** do trajeto. Assim, o mesmo exemplar segue circulando de mão em mão ("1ª mão", "2ª mão", …) sem exigir que uma troca feche para a próxima acontecer.
+Ao entregar um livro a quem pediu, o usuário ganha **+1 crédito**; ao resgatar um exemplar disponível no seu raio, utiliza **1 crédito** e paga o **frete** do trajeto. Assim, o mesmo exemplar segue circulando de leitor em leitor sem exigir que uma troca feche para a próxima acontecer.
 
 O acesso ao aplicativo é por **assinatura** (R$ 7,90/mês ou R$ 59,90/ano, o equivalente a R$ 4,99/mês), com **30 dias de teste grátis** na primeira assinatura de cada conta.
 
@@ -177,7 +177,7 @@ O app foi desenhado em torno desse ciclo:
 
 O Rodapé conecta a economia circular de livros físicos a três Objetivos de Desenvolvimento Sustentável:
 
-* **ODS 12 (Meta 12.5 – Consumo e Produção Responsáveis)**: reduzir substancialmente a geração de resíduos por meio da prevenção, redução, reciclagem e reuso. Cada nova mão de um exemplar é um livro reaproveitado em vez de um novo produzido. O indicador de **contagem de mãos** mede isso no próprio produto.
+* **ODS 12 (Meta 12.5 – Consumo e Produção Responsáveis)**: reduzir substancialmente a geração de resíduos por meio da prevenção, redução, reciclagem e reuso. Cada exemplar que volta a circular é um livro reaproveitado em vez de um novo produzido.
 * **ODS 10 (Meta 10.2 – Redução das Desigualdades)**: promover a inclusão de todos. Com o preço médio do livro em R$ 51,56, o acesso à leitura costuma depender do poder de compra. No Rodapé, a partir de R$ 4,99/mês, o próximo livro é pago com o que já está na estante.
 * **ODS 4 (Educação de Qualidade)**: ampliar o acesso à leitura e à aprendizagem. Mais títulos circulando significa mais volume e diversidade de leitura para estudantes, clubes do livro e leitores frequentes.
 
@@ -186,8 +186,6 @@ O Rodapé conecta a economia circular de livros físicos a três Objetivos de De
 ## 5. Objetivos Futuros
 
 O Rodapé busca facilitar a vida dos seus usuários integrando-se efetivamente a uma API de entregas, como a da **Uber** ou do **Mercado Livre**, para calcular o frete real (hoje fixo em R$ 10,00) e fazer as entregas dos livros. Também estão nos planos levar o checkout do frete, já integrado ao **Mercado Pago** em ambiente de teste, para produção, e ligar o checkout da assinatura à mesma API.
-
-Também está nos planos medir o impacto da [economia circular](#4-economia-circular-todo-livro-merece-outro-leitor) com a contagem de mãos: total de exemplares reaproveitados e média de leitores por cópia, como indicadores da ODS 12.
 
 ## 6. Estrutura do Repositório e Materiais
 

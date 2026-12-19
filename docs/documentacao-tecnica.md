@@ -59,7 +59,7 @@ Telas (screens/) ──► Services (services/) ──► Supabase · SQLite loc
 
 - **Estrutura:** `rodape_header.dart`, `step_progress_header.dart`, `rodape_bottom_nav.dart`, `offline_banner.dart`, `rodape_notification.dart`.
 - **Entrada e ação:** `rodape_button.dart` (variantes primary, accent e quiet), `rodape_text_field.dart`, `filter_chip_pill.dart`, `otp_input_field.dart`.
-- **Livros:** `book_cover.dart`, `book_row.dart`, `carimbo_stamp.dart` (contagem de mãos: azul até a 4ª, vermelho da 5ª em diante), `status_badge.dart`.
+- **Livros:** `book_cover.dart`, `book_row.dart`, `status_badge.dart`.
 - **Dados:** `credit_balance_card.dart`, `stat_indicator.dart`, `field_row.dart`, `section_label.dart`, `dashed_divider.dart`, `public_profile_badge.dart`.
 - **Assinatura:** `assinatura_gate.dart` (bloqueio de acesso) e `checkout_widgets.dart` (cartões, opções de pagamento, faixa de lombadas e avisos).
 
@@ -220,7 +220,6 @@ erDiagram
         uuid dono_id FK
         text estado_conservacao
         text status "disponivel | reservado | caminho | entregue"
-        int maos
         int creditos "custo; padrão 1"
         float distancia
         numeric frete
@@ -294,7 +293,7 @@ erDiagram
 |---|---|---|
 | `profiles` | Perfil do usuário | Ligado ao Supabase Auth por `auth_user_id`. Guarda endereço (CEP, rua, número, complemento), coordenadas e a origem da localização (`gps` ou `cep`), além do saldo de créditos, do frete máximo e das modalidades de entrega aceitas. O telefone é único, comparando só os dígitos (índice da migration `telefone_disponivel`). |
 | `livros` | Catálogo bibliográfico | Uma linha por obra (ISBN). Compartilhado por todos os usuários. |
-| `exemplares` | Cópia física individual | Pertence a um dono e a um livro. Guarda o estado de conservação, o status no fluxo de troca, a contagem de mãos e o custo em créditos. |
+| `exemplares` | Cópia física individual | Pertence a um dono e a um livro. Guarda o estado de conservação, o status no fluxo de troca e o custo em créditos. |
 | `fotos_exemplares` | Fotos de uma cópia | Várias por exemplar. O arquivo fica no bucket público `fotos-exemplares` e a tabela guarda a URL pública. |
 | `desejos` | Lista de desejos | Um livro por usuário, com `posicao` para a ordem. O `id` é gerado no aparelho por causa da sincronização offline. |
 | `pedidos` | Solicitação de um exemplar | Liga o exemplar, quem pediu (`solicitante_id`) e o dono (`destinatario_id`). Guarda os créditos reservados, o frete e a modalidade de entrega. |
@@ -362,17 +361,16 @@ A justificativa dos preços, a projeção de receita e a estratégia de divulga�
 
 ### 5.6 Economia circular no modelo de dados
 
-O Rodapé aplica a economia circular à leitura. O lema é *todo livro merece outro leitor*: cada exemplar físico deve continuar circulando em vez de parar na estante. O código sustenta isso de cinco formas:
+O Rodapé aplica a economia circular à leitura. O lema é *todo livro merece outro leitor*: cada exemplar físico deve continuar circulando em vez de parar na estante. O código sustenta isso de quatro formas:
 
 | Princípio | Como o app implementa |
 |---|---|
 | Reuso, não compra nova | O catálogo vem só dos `exemplares` cadastrados pelos usuários (ISBN pelo `isbn_scanner_screen.dart`). Não há estoque próprio nem venda de livro novo. |
-| Cópia rastreada individualmente | O pedido aponta para uma cópia específica (seção 5.2). Cada exemplar tem dono, estado de conservação, fotos e histórico próprios. |
-| Contagem de mãos | `exemplares` guarda quantos leitores já tiveram aquela cópia. O `carimbo_stamp.dart` exibe o número: azul até a 4ª mão, vermelho da 5ª em diante. |
+| Cópia rastreada individualmente | O pedido aponta para uma cópia específica (seção 5.2). Cada exemplar tem dono, estado de conservação e fotos próprios. |
 | Corrente contínua | O crédito (seção 5.1) separa o ato de entregar do ato de resgatar. O exemplar segue adiante sem depender de uma troca que feche dos dois lados. |
 | Circulação local | O filtro **Até 3 km** e a ordenação por distância priorizam exemplares próximos, o que encurta a entrega. |
 
-**ODS atendidas.** A contagem de mãos é o indicador direto da **ODS 12** (Meta 12.5, reuso). O acesso a partir de R$ 4,99/mês, sem compra de livro novo, apoia a **ODS 10** (Meta 10.2) e a **ODS 4** (acesso à leitura). Uma próxima etapa é agregar essa contagem em métricas de impacto: exemplares reaproveitados e média de leitores por cópia. O apelo completo está no [README](../README.md#4-economia-circular-todo-livro-merece-outro-leitor).
+**ODS atendidas.** O reuso de exemplares atende a **ODS 12** (Meta 12.5). O acesso a partir de R$ 4,99/mês, sem compra de livro novo, apoia a **ODS 10** (Meta 10.2) e a **ODS 4** (acesso à leitura). O apelo completo está no [README](../README.md#4-economia-circular-todo-livro-merece-outro-leitor).
 
 ---
 
@@ -572,7 +570,6 @@ Depois, cadastre a URL `https://<projeto>.supabase.co/functions/v1/webhook-merca
 |---|---|
 | Livro | A obra (título/ISBN). Um livro pode ter vários exemplares. |
 | Exemplar | Uma cópia física específica, de um dono. |
-| Mãos | Quantas pessoas já tiveram aquele exemplar; aparece no carimbo (azul até a 4ª, vermelho da 5ª em diante). |
 | Crédito | Unidade interna de troca: 1 crédito resgata 1 exemplar. Não tem valor em dinheiro. |
 | Pedido | Solicitação de um exemplar específico por um usuário. |
 | Frete | Custo do transporte, pago por quem resgata pelo checkout do Mercado Pago (hoje fixo em R$ 10,00, em sandbox). |
